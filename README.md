@@ -15,8 +15,9 @@ assumed, and results are published as they come out.
 The process parameters are checked: [`PARAMETERS.md`](PARAMETERS.md) gives the
 value, range, source and status of each one. The process model is ready and
 described in [`MODEL.md`](MODEL.md). The kernel ridge regression that K-MPC will use for
-prediction is described in [`IDENTIFICATION.md`](IDENTIFICATION.md). There is no controller
-or comparison result yet.
+prediction is described in [`IDENTIFICATION.md`](IDENTIFICATION.md). K-MPC itself is
+described in [`CONTROL.md`](CONTROL.md). The other methods and the comparison do not
+exist yet.
 
 ## Principles
 
@@ -73,6 +74,18 @@ data = steady_state_data(load_config(), seed=1)
 model, chosen = identify(data[:TRAINING_SAMPLES])
 model.predict([0.154, 1400.0, 420.0])  # grade in % Fe, recovery in %
 model.jacobian([0.154, 1400.0, 420.0])  # rows: grade, recovery; columns: B, density, flow
+```
+
+## Control
+
+```python
+from magsep.kmpc import kmpc
+from magsep.simulation import simulate
+
+controller = kmpc(load_config(), model, dynamic=True)  # model from the previous example
+process = Process(load_config(), Disturbances.none(steps=180), seed=1)
+run = simulate(process, controller, reference=[66.0, 80.0])  # grade in % Fe, recovery in %
+run.applied, run.measured  # one row per step
 ```
 
 ## License

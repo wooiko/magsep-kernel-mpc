@@ -26,7 +26,7 @@ def test_packaged_defaults_load() -> None:
 
 def test_with_status_selects_by_status() -> None:
     config = load_config()
-    assert config.with_status(Status.DESIGN) == ["sampling_time"]
+    assert config.with_status(Status.DESIGN) == ["sampling_time", "grade_requirement"]
 
 
 def test_custom_file_loads(tmp_path: Path) -> None:

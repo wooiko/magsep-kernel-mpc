@@ -66,6 +66,12 @@ unit = "% Fe"
 status = "replaced"
 source = "Sinelnikova 2009: 68.7 % Fe; Sizykh 2015: 69.5 % after flotation; candidate upper limit 72 is almost pure magnetite"
 
+[grade_requirement]
+value = 65.0
+unit = "% Fe"
+status = "design"
+source = "Lowest acceptable concentrate grade in this study; soft limit of the controllers"
+
 [recovery]
 value = 80.0
 low = 55.0
