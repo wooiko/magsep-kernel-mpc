@@ -35,8 +35,9 @@ class LoopModel:
     def fit(cls, data: Dataset) -> Self:
         scaler = Scaler.fit(data.inputs)
         terms = _terms(scaler.normalize(data.inputs))
-        coefficients = np.linalg.lstsq(terms, data.measured)[0]
-        return cls(coefficients, np.linalg.inv(terms.T @ terms), scaler)
+        coefficients = np.asarray(np.linalg.lstsq(terms, data.measured)[0], dtype=np.float64)
+        covariance = np.asarray(np.linalg.inv(terms.T @ terms), dtype=np.float64)
+        return cls(coefficients, covariance, scaler)
 
     def gains(self, point: Array) -> Array:
         """d grade / d density and d recovery / d flow at an input."""
