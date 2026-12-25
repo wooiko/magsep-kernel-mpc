@@ -17,8 +17,9 @@ value, range, source and status of each one. The process model is ready and
 described in [`MODEL.md`](MODEL.md). The kernel ridge regression that K-MPC will use for
 prediction is described in [`IDENTIFICATION.md`](IDENTIFICATION.md). K-MPC itself is
 described in [`CONTROL.md`](CONTROL.md) and its adaptation in
-[`ADAPTATION.md`](ADAPTATION.md). The other methods and the comparison do not
-exist yet.
+[`ADAPTATION.md`](ADAPTATION.md). The baseline methods and the tuning, which gives
+every method the same budget, are described in [`BASELINES.md`](BASELINES.md). The comparison does
+not exist yet.
 
 ## Principles
 
@@ -100,6 +101,26 @@ run = simulate(
     Process(load_config(), Disturbances.none(steps=180), seed=1), controller, [66.0, 80.0]
 )
 controller.steps[-1]  # what the filter and the supervisor did at the last step
+```
+
+## Methods and tuning
+
+```python
+from magsep.methods import METHODS
+from magsep.tuning import tune
+
+method = METHODS["nmpc"]  # also "pid", "adaptive-pid", "lmpc", "neural-mpc", "kmpc-dynamic", ...
+build = method.prepare(load_config(), training)  # identifies the model once
+
+
+def score(values):
+    process = Process(load_config(), Disturbances.none(steps=60), seed=1)
+    run = simulate(process, build(values), reference=[66.0, 80.0])
+    return ((run.clean - run.reference) ** 2).mean()
+
+
+tuning = tune(method.space, score, budget=10, seed=0)
+controller = build(tuning.best)
 ```
 
 ## License

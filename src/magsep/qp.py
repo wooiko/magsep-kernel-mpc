@@ -38,7 +38,14 @@ def solve(problem: QuadraticProgram, start: Array) -> tuple[Array, str] | None:
 
 
 def solve_osqp(problem: QuadraticProgram, start: Array) -> Array | None:
-    """Solve with OSQP; None unless it reports full accuracy."""
+    """Solve with OSQP; None unless it reports full accuracy.
+
+    If the minimum without constraints is feasible, it is the solution and OSQP is not called:
+    it could not polish such a solution, and prints a message about it even when not verbose.
+    """
+    free = _unconstrained(problem)
+    if free is not None and problem.violation(free) <= 0:
+        return free
     solver = osqp.OSQP()
     solver.setup(
         triu(csc_matrix(problem.P), format="csc"),
@@ -57,6 +64,14 @@ def solve_osqp(problem: QuadraticProgram, start: Array) -> Array | None:
     if result.info.status_val != osqp.SolverStatus.OSQP_SOLVED:
         return None
     return np.array(result.x, dtype=np.float64)
+
+
+def _unconstrained(problem: QuadraticProgram) -> Array | None:
+    """Minimum without constraints, None if the Hessian is singular."""
+    try:
+        return np.asarray(np.linalg.solve(problem.P, -problem.q))
+    except np.linalg.LinAlgError:
+        return None
 
 
 def solve_slsqp(problem: QuadraticProgram, start: Array) -> Array | None:
