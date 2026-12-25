@@ -148,3 +148,43 @@ def test_misuse_is_rejected() -> None:
         KernelRidge.fit(INPUTS, np.ones((40, 1)), 1.0, 0.1)
     with pytest.raises(ValueError, match="last axis"):
         KernelRidge.fit(INPUTS, OUTPUTS, 1.0, RIDGE).predict([1.0, 2.0, 3.0])
+
+
+def test_variance_matches_sequential_conditioning() -> None:
+    """Condition the prior on the noisy samples one by one, which needs no matrix inverse."""
+    model = KernelRidge.fit(INPUTS, OUTPUTS, 0.8, RIDGE)
+    point = np.array([1300.0, 250.0])
+    z = np.vstack([model.centers, model.input_scaler.normalize(point)])
+    prior = np.exp(-((z[:, None] - z) ** 2).sum(-1) / (2 * 0.8**2))
+    for j, ridge in enumerate(RIDGE):
+        covariance = prior.copy()
+        for i in range(40):
+            column = covariance[:, i].copy()
+            covariance -= np.outer(column, column) / (column[i] + ridge)
+        assert model.variance(point)[j] == pytest.approx(covariance[-1, -1], rel=1e-6)
+
+
+def test_variance_is_the_prior_far_away_and_small_at_the_data() -> None:
+    model = KernelRidge.fit(INPUTS, OUTPUTS, 0.8, RIDGE)
+    assert model.variance([5000.0, 5000.0]) == pytest.approx([1, 1])
+    # A sample alone leaves ridge / (1 + ridge); the others can only lower it.
+    assert np.all(model.variance(INPUTS) <= RIDGE / (1 + RIDGE) + 1e-9)
+
+
+def test_variance_in_units_of_the_ridge_is_largest_for_the_smallest_ridge() -> None:
+    points = np.random.default_rng(2).uniform(LOW - 300, HIGH + 300, (50, 2))
+    ratios = [
+        KernelRidge.fit(INPUTS, OUTPUTS, 1.5, ridge).variance(points)[:, 0] / ridge
+        for ridge in (1e-3, 1e-2, 0.1, 1.0)
+    ]
+    assert np.all(np.diff(ratios, axis=0) <= 0)
+
+
+def test_given_scalers_are_kept_and_give_the_same_model() -> None:
+    first = KernelRidge.fit(INPUTS, OUTPUTS, 0.8, RIDGE)
+    scalers = (first.input_scaler, first.output_scaler)
+    again = KernelRidge.fit(INPUTS, OUTPUTS, 0.8, RIDGE, scalers=scalers)
+    assert np.array_equal(again.predict(INPUTS), first.predict(INPUTS))
+    part = KernelRidge.fit(INPUTS[:10], OUTPUTS[:10], 0.8, RIDGE, scalers=scalers)
+    assert (part.input_scaler, part.output_scaler) == scalers
+    assert np.array_equal(part.centers, first.centers[:10])

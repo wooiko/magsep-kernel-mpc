@@ -34,14 +34,17 @@ def kmpc(
     config: Config, model: KernelRidge, *, dynamic: bool, settings: Settings | None = None
 ) -> PredictiveController:
     """K-MPC; ``dynamic`` adds the nominal lag and dead time to the prediction."""
-    predictor: Predictor = StaticPredictor()
-    if dynamic:
-        predictor = DynamicPredictor(
-            config["dead_time"].value,
-            config["time_constant"].value,
-            config["sampling_time"].value,
-        )
+    predictor = make_predictor(config, dynamic=dynamic)
     return PredictiveController(model, predictor, Limits.from_config(config), settings)
+
+
+def make_predictor(config: Config, *, dynamic: bool) -> Predictor:
+    """New predictor of a variant, with the nominal lag and dead time if ``dynamic``."""
+    if not dynamic:
+        return StaticPredictor()
+    return DynamicPredictor(
+        config["dead_time"].value, config["time_constant"].value, config["sampling_time"].value
+    )
 
 
 def curvature(model: KernelRidge, config: Config, *, points: int = 21) -> Array:

@@ -172,3 +172,12 @@ def test_wrong_settings_are_rejected() -> None:
         Settings(horizon=2, control_horizon=3)
     with pytest.raises(ValueError, match="weights"):
         Settings(soft_weight=0.0)
+
+
+def test_without_a_reading_the_correction_is_kept() -> None:
+    controller = PredictiveController(Linear(), StaticPredictor(), LIMITS)
+    controller.command(None, START, NOMINAL)
+    assert controller.plan is not None and np.all(controller.plan.correction == 0)
+    controller.command(NOMINAL + np.array([0.4, -2.0]), START, NOMINAL)
+    controller.command(None, START + np.array([0, 5, 10]), NOMINAL)
+    assert controller.plan.correction == pytest.approx([0.4, -2.0])
