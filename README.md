@@ -16,7 +16,8 @@ The process parameters are checked: [`PARAMETERS.md`](PARAMETERS.md) gives the
 value, range, source and status of each one. The process model is ready and
 described in [`MODEL.md`](MODEL.md). The kernel ridge regression that K-MPC will use for
 prediction is described in [`IDENTIFICATION.md`](IDENTIFICATION.md). K-MPC itself is
-described in [`CONTROL.md`](CONTROL.md). The other methods and the comparison do not
+described in [`CONTROL.md`](CONTROL.md) and its adaptation in
+[`ADAPTATION.md`](ADAPTATION.md). The other methods and the comparison do not
 exist yet.
 
 ## Principles
@@ -86,6 +87,19 @@ controller = kmpc(load_config(), model, dynamic=True)  # model from the previous
 process = Process(load_config(), Disturbances.none(steps=180), seed=1)
 run = simulate(process, controller, reference=[66.0, 80.0])  # grade in % Fe, recovery in %
 run.applied, run.measured  # one row per step
+```
+
+With adaptation:
+
+```python
+from magsep.adaptation import ADAPTATIONS, adaptive_kmpc
+
+training = data[:TRAINING_SAMPLES]  # the samples to which the model was fitted
+controller = adaptive_kmpc(load_config(), model, training, dynamic=True, parts=ADAPTATIONS["full"])
+run = simulate(
+    Process(load_config(), Disturbances.none(steps=180), seed=1), controller, [66.0, 80.0]
+)
+controller.steps[-1]  # what the filter and the supervisor did at the last step
 ```
 
 ## License

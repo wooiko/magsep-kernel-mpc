@@ -165,7 +165,11 @@ class Plan:
 
 
 class PredictiveController:
-    """MPC over any static model. ``model`` and ``move_penalty`` may be changed between steps."""
+    """MPC over any static model.
+
+    ``model`` and ``move_penalty`` may be changed between steps. ``predictor`` keeps past
+    outputs of the model, so with a very different model it has to be rebuilt too.
+    """
 
     def __init__(
         self,
@@ -181,16 +185,24 @@ class PredictiveController:
         self.move_penalty = limits.move_penalty()
         self.plan: Plan | None = None
 
-    def command(self, measured: Array, applied: Array, reference: Array) -> Array:
-        """Next input from the reading, the input applied before it, and the setpoint."""
-        n = self.settings.horizon
-        correction = measured - self.predictor.update(self.model.predict(applied))
-        if self.plan is None:
-            path = np.tile(applied, (n, 1))
+    def command(self, measured: Array | None, applied: Array, reference: Array) -> Array:
+        """Next input from the reading, the input applied before it, and the setpoint.
+
+        Without a reading (None) the last correction is kept.
+        """
+        predicted = self.predictor.update(self.model.predict(applied))
+        if measured is not None:
+            correction = measured - predicted
         else:
-            path = np.vstack([self.plan.inputs[1:], self.plan.inputs[-1:]])
-        self.plan = self._optimize(path, applied, correction, reference)
+            correction = np.zeros_like(predicted) if self.plan is None else self.plan.correction
+        self.plan = self._optimize(self.next_path(applied), applied, correction, reference)
         return np.array(self.plan.inputs[0])
+
+    def next_path(self, applied: Array) -> Array:
+        """Inputs around which the next ``command`` linearizes: the last plan, shifted."""
+        if self.plan is None:
+            return np.tile(applied, (self.settings.horizon, 1))
+        return np.vstack([self.plan.inputs[1:], self.plan.inputs[-1:]])
 
     def _optimize(self, path: Array, applied: Array, correction: Array, reference: Array) -> Plan:
         s, limits = self.settings, self.limits

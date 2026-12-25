@@ -5,6 +5,8 @@ Gram matrix K, so also the bandwidth; each output has its own ridge::
 
     k(z, z') = exp(-|z - z'|^2 / (2 bandwidth^2)),  alpha = (K + ridge I)^-1 y
 
+The same K gives the variance of a Gaussian process with this kernel and noise variance ridge.
+
 Design choices are explained in IDENTIFICATION.md.
 """
 
@@ -50,16 +52,29 @@ class KernelRidge:
     input_scaler: Scaler
     output_scaler: Scaler
     loo_errors: Array  # leave-one-out errors in output units, shape (n, m)
+    inverses: Array  # (K + ridge I)^-1, shape (m, n, n)
 
     @classmethod
-    def fit(cls, inputs: ArrayLike, outputs: ArrayLike, bandwidth: float, ridge: ArrayLike) -> Self:
-        """Fit to inputs (n, d) and outputs (n, m); ``ridge`` is a scalar or one per output."""
+    def fit(
+        cls,
+        inputs: ArrayLike,
+        outputs: ArrayLike,
+        bandwidth: float,
+        ridge: ArrayLike,
+        *,
+        scalers: tuple[Scaler, Scaler] | None = None,
+    ) -> Self:
+        """Fit to inputs (n, d) and outputs (n, m); ``ridge`` is a scalar or one per output.
+
+        ``scalers`` for inputs and outputs replace the normalization by the data, so that
+        bandwidth and ridge keep their meaning when a model is fitted again to other data.
+        """
         u, y = _training_data(inputs, outputs)
         ridges = np.broadcast_to(np.asarray(ridge, dtype=np.float64), y.shape[1:]).copy()
         _check_positive(np.append(ridges, bandwidth))
-        input_scaler, output_scaler = Scaler.fit(u), Scaler.fit(y)
+        input_scaler, output_scaler = scalers or (Scaler.fit(u), _output_scaler(y))
         z = input_scaler.normalize(u)
-        alpha, loo = _solve(_kernel(z, z, bandwidth), output_scaler.normalize(y), ridges)
+        alpha, loo, inverses = _solve(_kernel(z, z, bandwidth), output_scaler.normalize(y), ridges)
         return cls(
             bandwidth=float(bandwidth),
             ridge=ridges,
@@ -68,6 +83,7 @@ class KernelRidge:
             input_scaler=input_scaler,
             output_scaler=output_scaler,
             loo_errors=loo * output_scaler.scale,
+            inverses=inverses,
         )
 
     def predict(self, inputs: ArrayLike) -> Array:
@@ -85,6 +101,16 @@ class KernelRidge:
         normalized = -np.einsum("...n,nm,...nd->...md", k, self.coefficients, offset)
         scale = self.output_scaler.scale[:, None] / self.input_scaler.scale
         return np.asarray(normalized / self.bandwidth**2 * scale)
+
+    def variance(self, inputs: ArrayLike) -> Array:
+        """Gaussian process variance 1 - k' (K + ridge I)^-1 k, (..., m) for inputs (..., d).
+
+        It is the variance of the normalized output without noise: 0 is certain, 1 is the
+        prior far from all data. The noise variance in the same units is ``ridge``.
+        """
+        k = _kernel(self._normalize(inputs), self.centers, self.bandwidth)
+        explained = np.stack([np.sum((k @ inverse) * k, axis=-1) for inverse in self.inverses], -1)
+        return np.asarray(np.clip(1 - explained, 0, 1))
 
     def _normalize(self, inputs: ArrayLike) -> Array:
         u = np.asarray(inputs, dtype=np.float64)
@@ -114,7 +140,7 @@ def select(
     u, y = _training_data(inputs, outputs)
     widths, lambdas = (np.asarray(grid, dtype=np.float64) for grid in (bandwidths, ridges))
     _check_positive(np.concatenate([widths, lambdas]))
-    z, target = Scaler.fit(u).normalize(u), Scaler.fit(y).normalize(y)
+    z, target = Scaler.fit(u).normalize(u), _output_scaler(y).normalize(y)
     loo_mse = np.empty((widths.size, lambdas.size, y.shape[1]))
     for i, width in enumerate(widths):
         values, vectors = np.linalg.eigh(_kernel(z, z, float(width)))
@@ -140,18 +166,19 @@ def _kernel(a: Array, b: Array, bandwidth: float) -> Array:
     return np.asarray(np.exp(-distance / (2 * bandwidth**2)))
 
 
-def _solve(gram: Array, y: Array, ridges: Array) -> tuple[Array, Array]:
-    """Coefficients and leave-one-out errors of every output.
+def _solve(gram: Array, y: Array, ridges: Array) -> tuple[Array, Array, Array]:
+    """Coefficients, leave-one-out errors and (K + ridge I)^-1 of every output.
 
     With G = K + ridge I and H = K G^-1: y - H y = ridge G^-1 y and I - H = ridge G^-1, so
     the LOO error (y_i - f(u_i)) / (1 - H_ii) equals alpha_i / (G^-1)_ii.
     """
     alpha, loo = np.empty_like(y), np.empty_like(y)
+    inverses = np.empty((len(ridges), *gram.shape))
     for j, ridge in enumerate(ridges):
-        inverse = np.linalg.inv(gram + ridge * np.eye(len(gram)))
+        inverses[j] = inverse = np.linalg.inv(gram + ridge * np.eye(len(gram)))
         alpha[:, j] = inverse @ y[:, j]
         loo[:, j] = alpha[:, j] / np.diag(inverse)
-    return alpha, loo
+    return alpha, loo, inverses
 
 
 def _training_data(inputs: ArrayLike, outputs: ArrayLike) -> tuple[Array, Array]:
@@ -160,9 +187,13 @@ def _training_data(inputs: ArrayLike, outputs: ArrayLike) -> tuple[Array, Array]
         raise ValueError(f"expected inputs (n, d) and outputs (n, m), got {u.shape}, {y.shape}")
     if not (np.all(np.isfinite(u)) and np.all(np.isfinite(y))):
         raise ValueError("training data must be finite")
+    return u, y
+
+
+def _output_scaler(y: Array) -> Scaler:
     if np.any(np.ptp(y, axis=0) == 0):
         raise ValueError("an output is constant in the training data")
-    return u, y
+    return Scaler.fit(y)
 
 
 def _check_positive(values: Array) -> None:
