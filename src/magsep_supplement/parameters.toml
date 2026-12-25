@@ -1,0 +1,17 @@
+# Parameters of the supplementary process variant; everything else is in magsep/data.
+
+[analyser_delay]
+value = 60.0
+low = 60.0
+high = 120.0
+unit = "s"
+status = "assumption"
+source = "One analysed stream takes about 60 s (Metso Courier 5X/6X); part of the dead time that does not depend on the flow"
+
+[grade_density_flow_interaction]
+value = 1.0e-4
+low = -1.0e-4
+high = 1.0e-4
+unit = "% Fe/(kg/m^3 m^3/h)"
+status = "assumption"
+source = "No source. At the corner of the input range (1530 kg/m^3, 600 m^3/h) it costs 2.6 % Fe, about as much as the density term at its edge (3 % Fe); the sign means that a higher solids load carries more gangue into the concentrate"

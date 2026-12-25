@@ -65,6 +65,26 @@ M and Q end at the MX value or before it, so the ordering holds across them.
 | MX | 69.5 | 20 | 0.181 | 1400 |
 | Q | 68.5 (67.5–69.5) | 16 (4–20) | 0.185 (0.181–0.2) | 1450 (1400–1500) |
 
+## Supplementary variant
+
+Only for amendment 1 of [`PROTOCOL.md`](PROTOCOL.md); values are in
+[`magsep_supplement/parameters.toml`](src/magsep_supplement/parameters.toml).
+
+| Parameter | Value | Range | Status | Basis |
+|---|---|---|---|---|
+| Interaction cx, % Fe/(kg/m³ · m³/h) | 1e-4 | −1e-4–1e-4 | assumption | No source found |
+| Part of the dead time that does not depend on the flow, s | 60 | 60–120 | assumption | One stream of the analyser [7] |
+
+- **Size of cx.** At the corner of the input ranges (1530 kg/m³, 600 m³/h) it costs 2.6 % Fe,
+  about as much as c1 costs at the edge of the density range. A larger term would dominate the
+  map without any evidence for it. [6] names an interaction of solids content with drum speed and
+  with intensity, but kept the flow constant.
+- **Sign of cx.** Positive: more solids on the drum carry more gangue into the concentrate. This is
+  a mechanism, not a measurement.
+- **Dead time.** That the time in a full line is its volume divided by the flow is a calculation.
+  The split of 120 s into 60 s and 60 s is the assumption. Over 200–600 m³/h the total is
+  180–100 s, within the range of the register.
+
 ## Rejected candidates
 
 1. **Grade rising with induction.** The candidate S-curve rose with B, and so did
