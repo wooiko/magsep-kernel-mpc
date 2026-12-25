@@ -31,10 +31,16 @@ These are results for a simulated process whose parameters are partly assumption
 
 ## The idea
 
-A drum separator turns ore pulp into iron concentrate. The operator wants two things at once: a
-high **grade** (% Fe in the concentrate) and a high **recovery** (share of the iron that is not
-lost). They are controlled with the pulp **density** and the pulp **flow**. Three things make this
-hard:
+**The process.** Iron ore is ground, mixed with water and fed to a rotating drum with magnets
+inside. Magnetic grains stick to the drum and leave as concentrate, waste rock leaves with the
+water as tailings. The operator wants two things at once: a high **grade** (% Fe in the concentrate)
+and a high **recovery** (share of the iron that is not lost to the tailings). The magnets are
+permanent, so they are controlled with the pulp **density** (how much ore is in the water) and the
+pulp **flow**.
+
+![The separator and the control loop of K-MPC](results/figures/scheme.png)
+
+Three things make this hard:
 
 - the grade has a maximum over the density, so the same move can help or harm;
 - a change shows in the analyser only after minutes;
@@ -54,6 +60,34 @@ moves that bring them closest to the setpoint within the limits. The methods dif
 The kernel model has an analytic gradient, so every step is a small quadratic program. **Adaptation**
 adds a filter for bad readings, a sliding window that refits the model, and a supervisor that acts
 where the model is uncertain.
+
+The hope behind K-MPC is that a model learned from data follows a curved process better than a plane,
+without anyone knowing its formula. The study tests whether this pays off in control.
+
+## The simulated process
+
+![Grade and recovery against field, density and flow](results/figures/curves.png)
+
+One input changes, the others stay at the operating point (black). The shaded band is the nominal
+ore with each assumed coefficient of the curves at the ends of its range, one at a time, with the
+operating point kept; the best density is moved to 1350 and 1450 kg/m³. All ores share the
+recovery curve.
+
+- **More flow costs recovery** and hardly changes the grade. This is the strong and clear lever.
+- **The grade has a maximum over the density.** The nominal operating point sits on it, so small
+  moves of the density do nothing for the grade, and larger ones lower it.
+- **One reading says little.** A flow change of 100 m³/h moves the grade by 0.5 % Fe, a third of the
+  noise σ.
+
+What stands behind the curves and the rest of the model ([`PARAMETERS.md`](PARAMETERS.md) has every
+value):
+
+| | Items |
+|---|---|
+| Backed by a source or a calculation | Field, rated load, flow, density range, grade level, noise of both readings, highest recovery, direction of the field effect on the grade |
+| Assumed, with a range | Dead time, move limits, recovery at the operating point, best density, size of every density and flow effect on the grade, density effect on recovery, ore types, drift, share and size of bad readings |
+| Starting values rejected by the check | Among others: a single drum (now two), a time constant of 480 s (now 120 s), a grade that rises with the field (now falls), independent noises (now correlated) |
+| Not checked at all | The model as a whole against plant data |
 
 ## Main comparison
 
@@ -101,8 +135,20 @@ Change of ore. All methods lose grade. PID loses the most, and the predictive on
 
 ![ORE](results/figures/trajectories-ORE.png)
 
-More: [S4-down](results/figures/trajectories-S4-down.png),
-[S6](results/figures/trajectories-S6.png).
+Richer ore. PID holds the grade near 66 % Fe. K-MPC lets it rise, up to 68 % Fe, before it comes
+back. With LMPC the grade follows the drift all the way to 70 % Fe.
+
+![S4-up](results/figures/trajectories-S4-up.png)
+
+Many outliers. The differences are small in % Fe: LMPC loses more recovery than K-MPC, PID less.
+
+![S5-outliers](results/figures/trajectories-S5-outliers.png)
+
+More: [S1](results/figures/trajectories-S1.png),
+[S4-down](results/figures/trajectories-S4-down.png),
+[S5-rare](results/figures/trajectories-S5-rare.png),
+[S5-stuck](results/figures/trajectories-S5-stuck.png),
+[S6](results/figures/trajectories-S6.png). S7 is [below](#which-parts-of-k-mpc-matter).
 
 ## Why PID wins here
 
@@ -229,13 +275,38 @@ advantage of the kernel model.
   is 80 h of plant tests.
 - **One measure decides.** E gives no credit for keeping 65 % Fe; hence the shares next to it.
 - **The search was short.** 60 evaluations; the best scores of most methods still improved after 40.
-  What this does to the verdicts is in the [next section](#does-the-tuning-search-decide).
+  What this does to the verdicts is [above](#does-the-tuning-search-decide).
 - **Neural MPC depends on the machine.** The fit of its network amplifies rounding. On another
   processor single runs differ, and no verdict of the main comparison changes.
 - **Intervals describe seeds**, not the uncertainty of the model. Parameters were varied one at a
   time, so interactions between them are unknown.
 - **Two supplementary parts were computed twice.** A file was added to the package while they
   waited, which made them stale by the rule of the runner. The second run gave the same numbers.
+
+## What a plant would have to show
+
+Nothing here was tested on a plant. These tests would replace the assumptions, in the order in which
+they matter for the comparison with PID. The order follows the table "which parameters change the
+verdicts against PID" in [`results/TABLES.md`](results/TABLES.md).
+
+| Test | What it settles | Why it matters here |
+|---|---|---|
+| Grade and recovery at several densities, at one flow | Best density and curvature | A best density of 1350 kg/m³ with operation at 1400 changes 2 of 4 verdicts and reverses one |
+| The same at several flows, with an iron balance | Sign and size of the flow effect on the grade, level of recovery | The opposite sign changes 3 of 4 verdicts; a recovery of 92 % reverses one |
+| Steps of density and flow | Time constant and dead time | A time constant of 480 s changes 2 of 4; a dead time of 60 or 180 s changes none |
+| Repeated samples of one steady state | Noise of both readings and their correlation | A grade noise of 0.7 % Fe changes 2 of 4 |
+| Weeks of analyser records | Drift, share and size of outliers, stuck readings | No source was found for any of them; smaller outliers (3σ) change both verdicts of S5-outliers and S5-rare |
+
+- **The noise sets the length of the tests.** In the model a flow step of 100 m³/h moves the grade by
+  0.50 % Fe. To show it takes 142 independent readings before and 142 after; for the recovery, 7
+  are enough. A density change of 50 kg/m³ takes 175 readings for the grade, one of 100 kg/m³
+  takes 11. At one reading per minute 142 readings are 2.4 h, and longer if neighbouring readings
+  share their errors.
+- **Then the controllers.** A fair trial would alternate a well-tuned PID and K-MPC on the same line in
+  random order, with the measure, the length and the decision rule fixed before it starts. Outputs
+  should be judged by laboratory samples, not by the analyser that the controllers use.
+- **By these results** there is no case for such a trial of K-MPC as it is. The tests of the process
+  come first, because they also show whether PID would keep its lead.
 
 ## Reproduce
 

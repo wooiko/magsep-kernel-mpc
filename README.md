@@ -10,6 +10,15 @@ neural MPC and kernel-based MPC (K-MPC), which predicts the process with kernel
 ridge regression. K-MPC is one of the compared methods. Its advantage is not
 assumed, and results are published as they come out.
 
+## The idea
+
+A magnetic drum pulls iron grains out of ore pulp. The grade of the concentrate and the share of iron
+recovered are controlled with the density and the flow of the pulp, from noisy readings that come
+minutes late. K-MPC learns a model of the process from data, predicts the next steps and chooses
+the moves that bring both outputs to their setpoints.
+
+![The separator and the control loop of K-MPC](results/figures/scheme.png)
+
 ## Results
 
 **On this simulated process kernel-based MPC did not beat a well-tuned PID.** It was worse in 6 of 10
@@ -17,9 +26,12 @@ scenarios and better in 1. Among the predictive methods it was competitive, but 
 depends on the random seed of the tuning. It handled frequent outliers best of them. Noise that
 enters its predictions unfiltered is the main reason for the loss to PID.
 
+Each panel is a scenario. Points right of zero mean that K-MPC was worse than the method in the row:
+
 ![Paired differences between K-MPC and every baseline](results/figures/differences.png)
 
-[`RESULTS.md`](RESULTS.md) explains the idea, the results and their limits. The parameters of the
+[`RESULTS.md`](RESULTS.md) explains the idea, the results, their limits and the plant tests that would
+be needed. Nothing was tested on a plant. The parameters of the
 process are partly assumptions, and the conclusions are tested over their ranges.
 
 ```sh
@@ -30,7 +42,9 @@ uv run python reproduce.py  # runs what is missing in results/ and writes tables
 
 | File | Content |
 |---|---|
-| [`RESULTS.md`](RESULTS.md) | Idea, results, explanation, limits |
+| [`RESULTS.md`](RESULTS.md) | Idea, results, explanation, limits, plant tests needed |
+| [`results/TABLES.md`](results/TABLES.md) | Every number of the comparison |
+| [`results/VERIFICATION.md`](results/VERIFICATION.md), [`results/DIAGNOSTICS.md`](results/DIAGNOSTICS.md) | Checks made after the results were known |
 | [`PARAMETERS.md`](PARAMETERS.md) | Value, range, source and status of every process parameter |
 | [`MODEL.md`](MODEL.md) | Process model |
 | [`IDENTIFICATION.md`](IDENTIFICATION.md) | Kernel ridge regression |

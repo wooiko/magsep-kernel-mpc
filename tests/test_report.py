@@ -25,7 +25,16 @@ from magsep.protocol import (
     Verdict,
     applicable,
 )
-from magsep.report import Results, ablation_pairs, quartiles, sensitivity, stability, write
+from magsep.report import (
+    Results,
+    ablation_pairs,
+    decisive_variants,
+    quartiles,
+    readings_needed,
+    sensitivity,
+    stability,
+    write,
+)
 
 ORIGIN = {"fingerprint": "f", "commit": "c", "packages": {"numpy": "2"}}
 LENGTHS = {name: len(s.setup(name, load_config(), 9000).reference) for name, s in SCENARIOS.items()}
@@ -80,12 +89,13 @@ def test_report_from_invented_parts(tmp_path: Path) -> None:
     text = (tmp_path / "TABLES.md").read_text()
     assert "| S1 | pid | -1.000 |" in text and "bad values" in text
     assert "| S2 | pid | -1.000 |" in text.split("Supplementary variant")[1]
-    assert len(list((tmp_path / "figures").glob("*.png"))) == 8
+    assert len(list((tmp_path / "figures").glob("*.png"))) == 5 + len(SCENARIOS)
     found = sensitivity(Results(parts))
     assert found["S2", "pid"][NOMINAL] is Verdict.BETTER
     assert set(found["S3", "nmpc"].values()) == {Verdict.SAME}
     assert "drift opposite" in found["S4-down", "pid"]
     assert set(found["S1", "pid"]) == {NOMINAL}
+    assert {changed for _, _, changed, _ in decisive_variants(Results(parts), "pid")} == {0}
 
 
 def test_parts_of_different_code_are_refused(tmp_path: Path) -> None:
@@ -113,3 +123,9 @@ def test_ablation_pairs_are_methods() -> None:
 def test_quartiles_with_failed_runs() -> None:
     assert quartiles(np.arange(5.0)) == (1, 2, 3)
     assert quartiles(np.array([1.0, 2.0, math.inf, math.inf])) == (2, math.inf, math.inf)
+
+
+def test_readings_needed() -> None:
+    # 2 * (1.95996 + 0.84162)^2 = 15.698 for a shift of one sigma
+    assert readings_needed(1.0, 1.0) == 16
+    assert readings_needed(-0.5, 1.0) == 63
