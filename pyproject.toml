@@ -31,7 +31,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/magsep"]
+packages = ["src/magsep", "src/magsep_supplement"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -222,4 +222,29 @@ sensitivity analysis. The runner therefore stores finished parts and can continu
 
 ## Amendments
 
-None.
+### 1. Supplementary process variant (2026-12-25)
+
+**What was known.** The main run had started (commit `d600488`) and some of its parts were
+finished, but none had been downloaded or looked at. No result was known.
+
+**Reason.** Two simplifications of the process model may favour or hide some methods: the dead
+time does not depend on the flow, and density and flow act on the grade independently. The
+variant changes both at once. Code: [`magsep_supplement`](src/magsep_supplement/process.py).
+
+| Change | Form | Values |
+|---|---|---|
+| Interaction in the grade | − cx (ρ − 1400)(Q − 400) | cx = 1e-4 % Fe/(kg/m³ · m³/h) |
+| Dead time | Analyser + line volume / actual flow | 60 s + 60 s · 400 / Q at a steady flow |
+
+- The best density moves from 1456 kg/m³ at 200 m³/h to 1344 at 600. At the operating point
+  nothing changes: 66 % Fe, 80 %, 120 s.
+- Neither value has a source for its size; see [`PARAMETERS.md`](PARAMETERS.md).
+- **Methods:** the main one and the five baselines, identified from data of this process and tuned
+  again with the same budget. They are not changed: all predictions keep the constant 120 s, and
+  the grey-box model of NMPC has no interaction term. NMPC therefore no longer has the exact form
+  of the process, which is its best case in the main comparison.
+- **Scenarios:** S2, S3, S4-down, S4-up, with the seeds, metrics and decision rule of the main
+  comparison. The recovery setpoint of S2 follows the same rule and is 73.1 %.
+- **Reporting:** in a section of its own. It changes no verdict and none of the labels *robust*,
+  *dependent*, *reversed*; the report says where its verdicts differ from the nominal ones.
+- One variant cannot tell the two changes apart, and the other sign of cx is not tried.
