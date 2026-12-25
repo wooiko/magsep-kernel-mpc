@@ -113,11 +113,14 @@ class Settings:
     output_weight: Array = field(default_factory=lambda: np.array([1 / 12**2, 1 / 40**2]))
     terminal_weight: float = 1.0  # extra weight of the last predicted output
     soft_weight: float = 100.0  # penalty of a squared limit violation, times output_weight
+    move_factor: Array = field(default_factory=lambda: np.ones(3))  # multiplies R0, per input
 
     def __post_init__(self) -> None:
         if not 1 <= self.control_horizon <= self.horizon:
             raise ValueError("the control horizon must be between 1 and the horizon")
         if np.any(self.output_weight <= 0) or self.soft_weight <= 0 or self.terminal_weight < 0:
+            raise ValueError("weights must be positive")
+        if np.any(self.move_factor <= 0):
             raise ValueError("weights must be positive")
 
 
@@ -182,7 +185,7 @@ class PredictiveController:
         self.predictor = predictor
         self.limits = limits
         self.settings = settings or Settings()
-        self.move_penalty = limits.move_penalty()
+        self.move_penalty = limits.move_penalty() * self.settings.move_factor
         self.plan: Plan | None = None
 
     def command(self, measured: Array | None, applied: Array, reference: Array) -> Array:

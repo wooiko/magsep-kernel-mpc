@@ -40,6 +40,17 @@ class Scaler:
     def normalize(self, data: Array) -> Array:
         return np.asarray((data - self.mean) / self.scale)
 
+    def normalize_inputs(self, inputs: ArrayLike) -> Array:
+        """Normalize model inputs (..., d); an input constant in the data must keep its value."""
+        u = np.asarray(inputs, dtype=np.float64)
+        d = self.mean.size
+        if u.ndim == 0 or u.shape[-1] != d:
+            raise ValueError(f"expected {d} inputs along the last axis, got shape {u.shape}")
+        fixed = np.isinf(self.scale)
+        if not np.allclose(u[..., fixed], self.mean[fixed], rtol=1e-9, atol=0):
+            raise ValueError("an input that was constant in the training data has another value")
+        return self.normalize(u)
+
 
 @dataclass(frozen=True, slots=True, eq=False)
 class KernelRidge:
@@ -88,14 +99,14 @@ class KernelRidge:
 
     def predict(self, inputs: ArrayLike) -> Array:
         """Outputs (..., m) for inputs (..., d)."""
-        k = _kernel(self._normalize(inputs), self.centers, self.bandwidth)
+        k = _kernel(self.input_scaler.normalize_inputs(inputs), self.centers, self.bandwidth)
         return np.asarray(
             self.output_scaler.mean + self.output_scaler.scale * (k @ self.coefficients)
         )
 
     def jacobian(self, inputs: ArrayLike) -> Array:
         """Derivatives d output / d input, (..., m, d) for inputs (..., d), physical units."""
-        z = self._normalize(inputs)
+        z = self.input_scaler.normalize_inputs(inputs)
         k = _kernel(z, self.centers, self.bandwidth)
         offset = z[..., None, :] - self.centers
         normalized = -np.einsum("...n,nm,...nd->...md", k, self.coefficients, offset)
@@ -108,19 +119,9 @@ class KernelRidge:
         It is the variance of the normalized output without noise: 0 is certain, 1 is the
         prior far from all data. The noise variance in the same units is ``ridge``.
         """
-        k = _kernel(self._normalize(inputs), self.centers, self.bandwidth)
+        k = _kernel(self.input_scaler.normalize_inputs(inputs), self.centers, self.bandwidth)
         explained = np.stack([np.sum((k @ inverse) * k, axis=-1) for inverse in self.inverses], -1)
         return np.asarray(np.clip(1 - explained, 0, 1))
-
-    def _normalize(self, inputs: ArrayLike) -> Array:
-        u = np.asarray(inputs, dtype=np.float64)
-        d = self.centers.shape[1]
-        if u.ndim == 0 or u.shape[-1] != d:
-            raise ValueError(f"expected {d} inputs along the last axis, got shape {u.shape}")
-        fixed = np.isinf(self.input_scaler.scale)
-        if not np.allclose(u[..., fixed], self.input_scaler.mean[fixed], rtol=1e-9, atol=0):
-            raise ValueError("an input that was constant in the training data has another value")
-        return self.input_scaler.normalize(u)
 
 
 @dataclass(frozen=True, slots=True, eq=False)

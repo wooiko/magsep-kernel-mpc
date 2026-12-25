@@ -43,7 +43,8 @@ The two variants differ only in how steady-state outputs f(u) become readings:
 - **Slack penalty is quadratic**, 100 Q. A small violation therefore remains when the
   setpoint is beyond a limit.
 - **Scaling.** Moves are divided by their limits and output errors by 1/√Q before the QP.
-- **Solvers.** OSQP with tolerance 1e-6 and polishing, then SLSQP, then the last input is held.
+- **Solvers.** If the minimum without constraints is feasible, it is taken directly. Otherwise
+  OSQP with tolerance 1e-6 and polishing, then SLSQP, then the last input is held.
   A solution is accepted only if it meets every constraint within 1e-4 of the scaled units.
   The first move is clipped to its limits to remove the solver tolerance.
 - **The setpoint is constant over the horizon**: future changes are not announced.
@@ -75,8 +76,8 @@ the flow disturbance and after 400 for the setpoint changes.
 - **Linearization error** stays within s²C/2 in all runs. Here s = ‖Δz‖/σ, and C is the
   largest norm of the model Hessian over the input ranges, found on a grid: 67 [19, 88]
   for grade and 44 [31, 138] for recovery.
-- **Step time** is 2.4 ms (p95 2.9 ms) in both variants, simulation included; it depends on the
-  machine.
+- **Step time** is 1.0 ms (p95 2.0 ms) in the static and 0.7 ms (p95 1.6 ms) in the dynamic variant,
+  simulation included; it depends on the machine.
 
 ## Limits
 
@@ -86,7 +87,8 @@ the flow disturbance and after 400 for the setpoint changes.
   ρ = 1400 the grade error is still 0.9 % Fe after 100 steps in both variants; after 400 it is
   0.04 [0.01, 0.84] in the static and 0.39 [0.12, 0.91] in the dynamic variant. The correction
   removes an offset only where the Jacobian has full rank. A linearization cannot
-  see that both directions of ρ lower the grade.
+  see that both directions of ρ lower the grade. Most of the delay comes from the size of R₀,
+  though: see the same setpoint with nonlinear MPC in [`BASELINES.md`](BASELINES.md).
 - **An unreachable setpoint leaves a compromise** weighted by Q, not the closest grade.
 - The dynamic variant uses the nominal dead time and lag of the process. Errors in
   them are left to the sensitivity analysis.
