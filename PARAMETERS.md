@@ -30,7 +30,10 @@ choice of this study.
 | Move limit of ρ, kg/m³ | 20 | 20 | 10–40 | assumption | No source found |
 | Move limit of Q, m³/h | 50 | 50 | 25–100 | assumption | No source found |
 | Grade loss from magnet wear, per 1000 steps | 0.1–0.3 % | 0 | – | replaced | 53–158 % a year; ferrite loses about 0.02 % per decade of time [9] |
+| Grade drift over a run, % Fe | 3–5 | 4 | 3–5 | assumption | No source found |
+| Recovery drift over a run, % | 5–8 | 6.5 | 5–8 | assumption | No source found |
 | Outliers, share of samples | 0.21 | 0.05 | 0.01–0.21 | assumption | No source found |
+| Outlier σ, in noise σ | 3–6 | 4.5 | 3–6 | assumption | No source found |
 | Stuck sensor, steps | 3–10 | 6 | 3–16 | assumption | No source found |
 
 ## Static characteristics
@@ -52,13 +55,14 @@ choice of this study.
 | Qs, m³/h | 734 | – | calculation | Form after [11], solved for 80 % recovery |
 | g, 1/(kg/m³) | 2e-4 | −5e-4–5e-4 | assumption | [10] and [6] disagree on the sign |
 
-Ore types: only the ordering is kept. All three sets are assumptions; `parameters.toml` holds the middle one.
+Ore types: only the ordering is kept. All three sets are assumptions. The ranges of
+M and Q end at the MX value or before it, so the ordering holds across them.
 
 | Ore | gmax | k | B0 | ρopt |
 |---|---|---|---|---|
-| M | 70.0 | 24 | 0.180 | 1350 |
+| M | 70 (69.5–70) | 24 (20–40) | 0.18 (0.17–0.181) | 1350 (1250–1400) |
 | MX | 69.5 | 20 | 0.181 | 1400 |
-| Q | 68.5 | 16 | 0.185 | 1450 |
+| Q | 68.5 (67.5–69.5) | 16 (4–20) | 0.185 (0.181–0.2) | 1450 (1400–1500) |
 
 ## Rejected candidates
 
@@ -70,8 +74,8 @@ Ore types: only the ordering is kept. All three sets are assumptions; `parameter
    No source confirms the S-shape itself.
 2. **One separator at 400 m³/h.** See the register. The load limit still matters
    with two: at Q = 600 and ρ = 1600 each drum would get 235 t/h. The box of input
-   ranges is therefore wider than the rated load, and the model must report or
-   constrain solids load.
+   ranges is therefore wider than the rated load. The model reports the load; see
+   [`MODEL.md`](MODEL.md).
 3. **Time constant of 300–600 s from the bath.** The lower half of the whole
    machine envelope, less the drum, holds at most 5.0 m³. At 200 m³/h per drum
    that is 90 s. A longer constant needs other equipment, such as sumps. The range
@@ -90,6 +94,8 @@ Ore types: only the ordering is kept. All three sets are assumptions; `parameter
   cycle of 12–16 min [7], longer than the control step and the 10-step horizon.
 - At ρ = ρopt the grade does not respond to small changes of ρ, so near that point
   Q does most of the work.
+- The recovery noise is constant in the model, but the same error propagation gives
+  6.2 % at 70 % recovery and 2.1 % at 90 %.
 - Drift of ±3–5 % Fe and ±5–8 % recovery over 480 steps has no source and stays an
   assumption.
 - Capacities in [4] are for a 1.2 m drum; the drum here is 0.9 m.

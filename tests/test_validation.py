@@ -5,8 +5,10 @@ import pytest
 
 from magsep import Status, load_config
 from magsep import validation as v
+from magsep.statics import StaticMap
 
 CONFIG = load_config()
+STATICS = StaticMap.from_config(CONFIG)
 SOLID = v.solids_density(CONFIG["feed_grade"].value)
 FLOW = CONFIG["feed_flow"].value
 DENSITY = CONFIG["pulp_density"].value
@@ -69,15 +71,13 @@ def test_recovery_noise_matches_numerical_derivatives() -> None:
 
 
 def test_operating_point_is_consistent() -> None:
-    assert v.static_grade(CONFIG, FIELD, DENSITY, FLOW) == pytest.approx(66, abs=0.05)
-    assert v.static_recovery(CONFIG, FIELD, DENSITY, FLOW) == pytest.approx(80, abs=0.1)
+    assert STATICS.grade(FIELD, DENSITY, FLOW) == pytest.approx(66, abs=0.05)
+    assert STATICS.recovery(FIELD, DENSITY, FLOW) == pytest.approx(80, abs=0.1)
 
 
 def test_grade_and_recovery_conflict_over_induction() -> None:
-    assert v.static_grade(CONFIG, 0.18, DENSITY, FLOW) < v.static_grade(CONFIG, 0.12, DENSITY, FLOW)
-    assert v.static_recovery(CONFIG, 0.18, DENSITY, FLOW) > v.static_recovery(
-        CONFIG, 0.12, DENSITY, FLOW
-    )
+    assert STATICS.grade(0.18, DENSITY, FLOW) < STATICS.grade(0.12, DENSITY, FLOW)
+    assert STATICS.recovery(0.18, DENSITY, FLOW) > STATICS.recovery(0.12, DENSITY, FLOW)
 
 
 @pytest.mark.parametrize("density", [1240.0, 1400.0, 1530.0])
@@ -86,8 +86,8 @@ def test_outputs_stay_in_range(density: float, flow: float) -> None:
     grade, recovery = CONFIG["grade"], CONFIG["recovery"]
     assert grade.low is not None and grade.high is not None
     assert recovery.low is not None and recovery.high is not None
-    assert grade.low <= v.static_grade(CONFIG, FIELD, density, flow) <= grade.high
-    assert recovery.low <= v.static_recovery(CONFIG, FIELD, density, flow) <= recovery.high
+    assert grade.low <= STATICS.grade(FIELD, density, flow) <= grade.high
+    assert recovery.low <= STATICS.recovery(FIELD, density, flow) <= recovery.high
 
 
 def test_every_configured_value_is_documented() -> None:

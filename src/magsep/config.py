@@ -7,7 +7,7 @@ without a unit, a status and a source, so unverified values stay visible.
 import math
 import tomllib
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from importlib.resources import files
 from pathlib import Path
@@ -73,6 +73,11 @@ class Config(Mapping[str, Parameter]):
 
     def __len__(self) -> int:
         return len(self._parameters)
+
+    def with_values(self, **values: float) -> "Config":
+        """Copy with other values, checked against the ranges of the parameters."""
+        changed = {name: replace(self[name], value=value) for name, value in values.items()}
+        return Config({**self._parameters, **changed})
 
     def with_status(self, status: Status) -> list[str]:
         """Names of the parameters that have the given status."""
