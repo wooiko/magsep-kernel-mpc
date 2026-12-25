@@ -72,9 +72,14 @@ def fake_parts(root: Path) -> None:
 def test_report_from_invented_parts(tmp_path: Path) -> None:
     parts = tmp_path / "parts"
     fake_parts(parts)
+    for method in (HELD, *COMPARED):
+        part = Results(parts).runs[NOMINAL, method]
+        names = {name: part["scenarios"][name] for name in ("S2", "S3")}
+        save(tmp_path / "supplement" / f"{method}.json", {**part, "scenarios": names})
     write(parts)
     text = (tmp_path / "TABLES.md").read_text()
     assert "| S1 | pid | -1.000 |" in text and "bad values" in text
+    assert "| S2 | pid | -1.000 |" in text.split("Supplementary variant")[1]
     assert len(list((tmp_path / "figures").glob("*.png"))) == 8
     found = sensitivity(Results(parts))
     assert found["S2", "pid"][NOMINAL] is Verdict.BETTER

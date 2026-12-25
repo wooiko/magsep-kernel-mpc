@@ -22,6 +22,7 @@ from magsep.config import load_config
 from magsep.experiment import (
     BANDWIDTH_METHODS,
     BANDWIDTH_SCENARIOS,
+    COMPARED,
     FILTER_SCENARIOS,
     HELD,
     NOMINAL,
@@ -367,6 +368,54 @@ def _interval(d: Array, confidence: float) -> str:
     return f"[{low:+.3f}, {high:+.3f}]"
 
 
+def supplement_tables(results: Results, folder: Path) -> str:
+    """Amendment 1 of the protocol: E, verdicts, and whether they agree with the nominal ones."""
+    extra = {path.stem: json.loads(path.read_text()) for path in sorted(folder.glob("*.json"))}
+    origins = [part["provenance"] for part in extra.values()]
+    if len({origin["fingerprint"] for origin in origins}) != 1:
+        raise ValueError("the supplementary parts come from different code")
+    failures = [
+        f"- {method}, {where}: {message}"
+        for method, part in extra.items()
+        for where, message in [*_errors(part), *_errors(part.get("tuning", {"errors": []}))]
+    ]
+
+    def metric(method: str, scenario: str, name: str) -> Array:
+        column = extra[method]["scenarios"][scenario]["metrics"][name]
+        return np.array([math.inf if value is None else value for value in column])
+
+    lines = [
+        "## Supplementary variant (amendment 1)",
+        "",
+        f"Code: commit {', '.join(sorted({o['commit'] for o in origins}))}. "
+        f"{len(failures)} failures.",
+        "",
+        *failures[:50],
+        "",
+    ]
+    scenarios = tuple(extra[MAIN_METHOD]["scenarios"])
+    rows = [
+        [name, method]
+        + [spread(metric(method, name, m)) for m in ("E", "rmse_grade", "rmse_recovery")]
+        + [spread(100 * metric(method, name, "below"), 0)]
+        for name in scenarios
+        for method in (HELD, *COMPARED)
+    ]
+    header = ["Scenario", "Method", "E, % Fe", "RMSE grade, % Fe", "RMSE recovery, %"]
+    lines += table([*header, "Below 65 % Fe, % of steps"], rows)
+    rows = []
+    for name in scenarios:
+        for baseline in BASELINE_METHODS:
+            d = paired_differences(metric(MAIN_METHOD, name, "E"), metric(baseline, name, "E"))
+            found = verdict(*median_interval(d, FAMILY_CONFIDENCE))
+            nominal = results.verdict(NOMINAL, baseline, name)
+            row = [name, baseline, f"{np.median(d):+.3f}", _interval(d, FAMILY_CONFIDENCE)]
+            row += [str(found), str(nominal), "yes" if found is nominal else "**no**"]
+            rows.append(row)
+    header = ["Scenario", "Baseline", "Median d", "99 %", "Verdict", "Nominal verdict", "Same"]
+    return "\n".join([*lines, *table(header, rows)])
+
+
 # --- Figures
 
 
@@ -509,7 +558,10 @@ def write(parts: Path) -> None:
     root = parts.parent
     figures = root / "figures"
     figures.mkdir(parents=True, exist_ok=True)
-    (root / "TABLES.md").write_text(tables(results))
+    text = tables(results)
+    if (root / "supplement").is_dir():
+        text += "\n" + supplement_tables(results, root / "supplement")
+    (root / "TABLES.md").write_text(text)
     drawings = {
         "differences": differences_figure(results),
         "sensitivity": sensitivity_figure(results),
