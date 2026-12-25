@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "magsep-kernel-mpc"
-version = "0.1.0"
+version = "1.0.0"
 description = "Comparison of control systems, including kernel-based MPC, on a wet magnetic separation process"
 readme = "README.md"
 requires-python = ">=3.11"
