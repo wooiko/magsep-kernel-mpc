@@ -20,6 +20,7 @@ choice of this study.
 | Pulp density ρ, kg/m³ | 1400 (1200–1600) | 1400 | 1240–1530 | replaced | 25–45 % solids for a counter-current tank [4] |
 | Pulp flow Q, m³/h | 400 | 400 | 200–600 | calculation | 104 t/h and 80 m³/h/m per drum: within [1] and below the limits of [4] |
 | Concentrate grade, % Fe | 60–72 | 66 | 60–70 | replaced | 68.7 [3]; 69.5 after flotation [5]; pure magnetite is 72.4 |
+| Lowest acceptable grade, % Fe | 65 | 65 | – | design | Requirement of this study; soft limit of the controllers |
 | Fe recovery, % | 55–95 | 80 | 55–96 | assumption | 79.4 for a circuit [3], 92–96 for one stage [6]; no source below 74 |
 | Dead time, s | 120–180 | 120 | 60–180 | assumption | Analyser with one to three streams [7] |
 | Time constant, s | 480 (300–600) | 120 | 30–480 | replaced | Bath < 90 s by calculation, sump 15–120 s [8] |
