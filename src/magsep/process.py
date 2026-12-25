@@ -155,7 +155,7 @@ class Process:
         self.load = SolidsLoad(config)
         self.low, self.high = input_range(config)
         self.move_limit = np.array([config[name].value for name in MOVE_LIMITS])
-        self._output_low = np.array([config["feed_grade"].value, 0.0])
+        self._output_low, self._output_high = output_limits(config)
 
         period = config["sampling_time"].value
         delay, lag = config["dead_time"].value, config["time_constant"].value
@@ -219,8 +219,7 @@ class Process:
         return self._sample(actual, clean)
 
     def _limit(self, output: Array) -> Array:
-        """Physical limits: grade from the feed to pure magnetite, recovery 0-100 %."""
-        return np.clip(output, self._output_low, [MAGNETITE_FE, 100.0])
+        return np.clip(output, self._output_low, self._output_high)
 
     def _sample(self, actual: Array, clean: Array) -> Sample:
         load = self.load.per_drum(float(actual[1]), float(actual[2]))
@@ -245,6 +244,11 @@ def input_range(config: Config) -> tuple[Array, Array]:
         limits.append((low, high))
     low_limits, high_limits = np.array(limits, dtype=np.float64).T
     return low_limits, high_limits
+
+
+def output_limits(config: Config) -> tuple[Array, Array]:
+    """Physical limits: grade from the feed to pure magnetite, recovery 0-100 %."""
+    return np.array([config["feed_grade"].value, 0.0]), np.array([MAGNETITE_FE, 100.0])
 
 
 def noise_factor(config: Config) -> Array:
