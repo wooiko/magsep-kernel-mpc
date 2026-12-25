@@ -12,8 +12,9 @@ assumed, and results are published as they come out.
 
 ## Status
 
-Scaffold only: the package, the parameter configuration and CI. There is no
-process model, controller or result yet.
+The process parameters are checked: [`PARAMETERS.md`](PARAMETERS.md) gives the
+value, range, source and status of each one. There is no process model,
+controller or result yet.
 
 ## Principles
 
@@ -43,10 +44,11 @@ from magsep import Status, load_config
 
 config = load_config()  # or load_config(Path("my_parameters.toml"))
 config["time_constant"].value
-config.with_status(Status.UNVERIFIED)
+config.with_status(Status.ASSUMPTION)
 ```
 
-Entries marked `unverified` are starting candidates, not established values.
+`uv run python -m magsep.validation` prints every calculated figure used in
+`PARAMETERS.md`.
 
 ## License
 
