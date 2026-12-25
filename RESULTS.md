@@ -2,8 +2,9 @@
 
 Six ways to control a wet magnetic separator were compared in simulation under a protocol fixed
 in advance. This page explains the idea, shows what came out and says how far it can be trusted.
-Every number is in [`results/TABLES.md`](results/TABLES.md) or
-[`results/DIAGNOSTICS.md`](results/DIAGNOSTICS.md), both written by code. The rules are in
+Every number is in [`results/TABLES.md`](results/TABLES.md),
+[`results/DIAGNOSTICS.md`](results/DIAGNOSTICS.md) or
+[`results/VERIFICATION.md`](results/VERIFICATION.md), all written by code. The rules are in
 [`PROTOCOL.md`](PROTOCOL.md).
 
 ## In short
@@ -11,15 +12,20 @@ Every number is in [`results/TABLES.md`](results/TABLES.md) or
 - **Kernel-based MPC did not beat a well-tuned PID.** `kmpc-dynamic-full` is worse than PID in 6 of
   10 scenarios, better in 1, and inconclusive in 3. Over the changed process parameters it is
   worse in 107 of 129 cases and better in 4.
-- **Among the predictive methods it is competitive.** It is never worse than linear MPC, better in 4
-  scenarios. Against nonlinear MPC it is better in 4 and worse in 2; against neural MPC, better
-  in 2 and worse in 1.
-- **Its strong point is bad readings.** With 21 % outliers it beats all three other predictive
-  methods, and only equals adaptive PID.
+- **Among the predictive methods it is competitive, but the order is not settled.** It is better than
+  linear MPC in 4 scenarios and worse in none, better than nonlinear MPC in 4 and worse in 2,
+  better than neural MPC in 2 and worse in 1. Many of these verdicts change when the tuning is
+  repeated with another random seed. The loss to PID does not
+  ([check](#does-the-tuning-search-decide)).
+- **Its strong point is outliers, not every kind of bad reading.** With 21 % outliers it beats all
+  three other predictive methods, and only equals adaptive PID. With stuck readings it is worse
+  than both PID methods.
 - **Measurement noise is the main reason for the loss.** Without noise in the readings K-MPC is
   ahead of PID in setpoint steps and flow disturbances (exploratory check).
-- **Of the adaptation, the sliding window and the outlier filter pay off.** The Gaussian process
-  supervisor and the variable move penalty R(k) change next to nothing.
+- **Of the adaptation, only the outlier filter pays off**, and only with outliers. With equal tuned
+  values the sliding window, the Gaussian process supervisor and the variable move penalty R(k)
+  change next to nothing. An earlier version of this page credited the window with a gain that came
+  from the tuning ([below](#which-parts-of-k-mpc-matter)).
 
 These are results for a simulated process whose parameters are partly assumptions, not for a plant.
 
@@ -82,7 +88,8 @@ smaller is better). Median over 30 seeds, the smallest of the six in bold:
 ## What it looks like
 
 Setpoint steps. K-MPC is closer to the upper setpoint than PID. At the lower one it stays near
-66 % Fe, because the setpoint of 65 % is also the limit that it must not cross.
+66 % Fe, because the setpoint of 65 % is also the limit that it must not cross, and noise makes
+readings cross it. Without noise it reaches 65 %.
 
 ![S2, output of K-MPC and of every baseline](results/figures/trajectories-S2.png)
 
@@ -102,22 +109,31 @@ More: [S4-down](results/figures/trajectories-S4-down.png),
 These checks were made **after** the results were known, on other seeds. They explain and decide
 nothing.
 
-1. **Noise.** The method corrects its predictions with the last reading as it is
-   ([`CONTROL.md`](CONTROL.md)), so all the noise goes into the moves. Tuned PID loops average it
-   with low gains. With readings free of noise and the tuning unchanged:
+1. **Noise in the correction.** The method corrects its predictions with the last reading as it is
+   ([`CONTROL.md`](CONTROL.md)). With readings free of noise and the tuning unchanged:
 
    | E with / without noise | S2 | S3 | S4-up |
    |---|---|---|---|
    | K-MPC | 0.95 / 0.48 | 1.01 / 0.53 | 1.23 / 0.18 |
    | PID | 0.75 / 0.63 | 0.64 / 0.58 | 0.44 / 0.15 |
 
-2. **The 65 % Fe limit.** One σ of noise makes many readings look too poor, and the controller reacts.
+   The noise acts mainly through the correction. The adaptation adds to it only in S3 and S4-up. With a
+   clean correction and noisy data for the filter and the window, E is 0.48, 0.53 and 0.17, as without any noise. With
+   a noisy correction and clean data for the adaptation it is 0.94, 0.81 and 1.09.
+   The loss is not restlessness: in S1 K-MPC moves both inputs less than PID does (0.53 against 0.61
+   of the move limit per step in density, 0.14 against 0.17 in flow). Part of it is a lasting offset,
+   such as that of the recovery in S3; the next point contributes to it.
+2. **The 65 % Fe limit turns noise into an offset.** One σ of noise makes many readings look
+   too poor, and the controller reacts.
    With the limit lowered to 60 % Fe, E of K-MPC falls from 0.95 to 0.68 in S2 and from 1.01 to 0.78
    in S3. The price in S2: 27 % of the steps below 65 % instead of 3 %.
+   Without noise the limit costs nothing.
 3. **Not the tuning range.** Several predictive methods chose the largest recovery weight allowed. A
-   larger one makes K-MPC worse, and helps LMPC and NMPC by at most 0.07.
+   larger one makes K-MPC worse, and helps LMPC and NMPC by at most 0.07. Three more values ended at
+   a limit: the derivative time of the grade loop of PID, the tracking of adaptive PID and the density
+   move penalty of LMPC. Values beyond the range do not improve them.
 
-A filter on the correction is the obvious next step. It is not part of the compared method and was
+A filter on the correction is a possible next step. It is not part of the compared method and was
 not tried, so nothing here says how much it would gain.
 
 ## Which parts of K-MPC matter
@@ -126,11 +142,19 @@ Exploratory, 95 % intervals.
 
 | Part | Effect on E |
 |---|---|
-| Sliding window | With the dynamic predictor better in 7 of 10 scenarios, by up to 1.20; worse in S4-up. With the static one it helps only in S4-down |
+| Sliding window | With the static predictor it helps only in S4-down. With the dynamic one it looks better in 7 of 10 scenarios, by up to 1.20, but this comes from the tuning, see below |
 | Outlier filter | Better in S5-outliers by 0.43–0.62 and, with smaller effects, in 4 other cases; with the static predictor worse in S3 by 0.20 |
 | Supervisor, relative R(k) | No relevant difference in 19 of 20 cases, 1 inconclusive |
 | Additive instead of relative R(k) | No relevant difference in 18 of 20 cases, 2 inconclusive |
-| Lag and dead time in the prediction | With all parts of the adaptation better in S2, S3, S4-up and S6; without adaptation worse in 5 of 10 |
+| Lag and dead time in the prediction | With all parts of the adaptation better in S2, S3, S4-up and S6; without adaptation worse in 5 of 10, also because of the tuning |
+
+- **The gain of the window with the dynamic predictor is an effect of the tuning.** Every variant was
+  tuned by its own search, and the search for `kmpc-dynamic` ended at poor values: it hardly
+  used the flow, and in S3 it was no better than a held input. With the values of
+  `kmpc-dynamic-full` for all four variants ([`results/VERIFICATION.md`](results/VERIFICATION.md)), the window
+  makes no relevant difference in 8 of 10 scenarios and an inconclusive one in 2. The filter is better in
+  S5-outliers by 0.29. The whole adaptation is better in S5-outliers by 0.31 and worse in S4-up by
+  0.31. The static variants all got the same tuned values, so their rows are not affected.
 
 - **The filter** finds 78–81 % of the outliers. Of what it rejects, 87–88 % are outliers in
   S5-outliers and 64–66 % in S5-rare.
@@ -141,6 +165,25 @@ Exploratory, 95 % intervals.
 
 - **Step time.** The median of K-MPC is 4.7 ms and the 95th percentile 61 ms, when the model and the
   filter are fitted again. PID needs 0.03 ms. All are far below the 60 s step.
+
+## Does the tuning search decide?
+
+Every method was tuned once, by a random search of 60 evaluations. After the results were known, the
+search was repeated with three other seeds and everything else unchanged
+([`results/VERIFICATION.md`](results/VERIFICATION.md)). The verdicts of the main comparison stay those of
+the protocol; this shows how much to trust them.
+
+- **The loss to PID holds.** In all four searches K-MPC is worse than PID in S1, S2, S4-down, S4-up and
+  S5-stuck, and in three of four in S3. The tuning scores of PID are 0.59–0.60, those of K-MPC 0.75–0.88.
+  Its win in ORE holds in three of four.
+- **The order of the predictive methods mostly does not.** What holds in all four searches: K-MPC is
+  better than LMPC and NMPC with many outliers and than NMPC in S4-down, and worse than NMPC and
+  neural MPC in S4-up. "Never worse than linear MPC" does not hold: in ORE it is worse in all three
+  new searches.
+- **It also touches the sensitivity analysis.** In 4 of its 25 variants tuned again, K-MPC would have
+  scored better with its nominal values than with those found there, by about 0.1 in two of them: a move
+  limit of the flow of 100 and a recovery of 74 %. Its large losses there in S4-up owe something to
+  the search.
 
 ## Do the conclusions hold for other parameters?
 
@@ -186,6 +229,9 @@ advantage of the kernel model.
   is 80 h of plant tests.
 - **One measure decides.** E gives no credit for keeping 65 % Fe; hence the shares next to it.
 - **The search was short.** 60 evaluations; the best scores of most methods still improved after 40.
+  What this does to the verdicts is in the [next section](#does-the-tuning-search-decide).
+- **Neural MPC depends on the machine.** The fit of its network amplifies rounding. On another
+  processor single runs differ, and no verdict of the main comparison changes.
 - **Intervals describe seeds**, not the uncertainty of the model. Parameters were varied one at a
   time, so interactions between them are unknown.
 - **Two supplementary parts were computed twice.** A file was added to the package while they
@@ -196,6 +242,7 @@ advantage of the kernel model.
 ```sh
 uv run python reproduce.py     # everything; finished parts in results/ are reused
 uv run python diagnostics.py   # the exploratory checks
+uv run python verification.py  # the repeated searches; finished jobs are reused
 ```
 
 Remove `results/parts` and `results/supplement` to compute all of it again: about 55 core-hours
