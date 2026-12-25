@@ -1,0 +1,64 @@
+# Process parameters. Every entry needs: value, unit, status, source.
+# low/high: admissible or uncertainty range, mandatory for status "assumption".
+# Statuses are defined in magsep.config.Status.
+#
+# "unverified" entries are starting candidates. They must not support any
+# conclusion until their status changes.
+
+[sampling_time]
+value = 60.0
+unit = "s"
+status = "design"
+source = "Control interval chosen for this study"
+
+[magnetic_field]
+value = 0.13
+low = 0.08
+high = 0.18
+unit = "T"
+status = "unverified"
+source = "Initial candidate, validation pending"
+
+[pulp_density]
+value = 1400.0
+low = 1200.0
+high = 1600.0
+unit = "kg/m^3"
+status = "unverified"
+source = "Initial candidate, validation pending"
+
+[feed_flow]
+value = 400.0
+low = 200.0
+high = 600.0
+unit = "m^3/h"
+status = "unverified"
+source = "Initial candidate, validation pending"
+
+[dead_time]
+value = 120.0
+low = 120.0
+high = 180.0
+unit = "s"
+status = "unverified"
+source = "Initial candidate, validation pending"
+
+[time_constant]
+value = 480.0
+low = 300.0
+high = 600.0
+unit = "s"
+status = "unverified"
+source = "Initial candidate, validation pending"
+
+[grade_noise_std]
+value = 1.5
+unit = "% Fe"
+status = "unverified"
+source = "Initial candidate, validation pending"
+
+[recovery_noise_std]
+value = 2.0
+unit = "%"
+status = "unverified"
+source = "Initial candidate, validation pending"
