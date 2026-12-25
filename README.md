@@ -13,8 +13,9 @@ assumed, and results are published as they come out.
 ## Results
 
 **On this simulated process kernel-based MPC did not beat a well-tuned PID.** It was worse in 6 of 10
-scenarios and better in 1. Among the predictive methods it was competitive, and it handled false
-readings best of them. Noise that enters its predictions unfiltered is the main reason.
+scenarios and better in 1. Among the predictive methods it was competitive, but their order
+depends on the random seed of the tuning. It handled frequent outliers best of them. Noise that
+enters its predictions unfiltered is the main reason for the loss to PID.
 
 ![Paired differences between K-MPC and every baseline](results/figures/differences.png)
 
