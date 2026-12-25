@@ -13,8 +13,8 @@ assumed, and results are published as they come out.
 ## Status
 
 The process parameters are checked: [`PARAMETERS.md`](PARAMETERS.md) gives the
-value, range, source and status of each one. There is no process model,
-controller or result yet.
+value, range, source and status of each one. The process model is ready and
+described in [`MODEL.md`](MODEL.md). There is no controller or result yet.
 
 ## Principles
 
@@ -49,6 +49,18 @@ config.with_status(Status.ASSUMPTION)
 
 `uv run python -m magsep.validation` prints every calculated figure used in
 `PARAMETERS.md`.
+
+## Simulation
+
+```python
+from magsep import load_config
+from magsep.process import Disturbances, Process
+
+disturbances = Disturbances.none(steps=180).with_flow_step(start=60, size=100.0)
+process = Process(load_config(), disturbances, seed=1)
+sample = process.step([0.154, 1400.0, 420.0])  # B in T, density in kg/m^3, flow in m^3/h
+sample.measured  # grade in % Fe, recovery in %
+```
 
 ## License
 

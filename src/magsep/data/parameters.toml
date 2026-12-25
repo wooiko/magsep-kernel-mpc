@@ -222,7 +222,89 @@ unit = "1/(kg/m^3)"
 status = "assumption"
 source = "Sources disagree on the sign: Separations 2024, 11, 120 against Seyfi 2025"
 
+# --- Other ore types. MX is the nominal ore above; ranges keep the ordering M, MX, Q
+
+[ore_m_grade_max]
+value = 70.0
+low = 69.5
+high = 70.0
+unit = "% Fe"
+status = "assumption"
+source = "No source for the size; only the ordering of the ore types is kept"
+
+[ore_m_grade_field_slope]
+value = 24.0
+low = 20.0
+high = 40.0
+unit = "1/T"
+status = "assumption"
+source = "No source for the size; only the ordering of the ore types is kept"
+
+[ore_m_grade_field_midpoint]
+value = 0.18
+low = 0.17
+high = 0.181
+unit = "T"
+status = "assumption"
+source = "No source for the size; only the ordering of the ore types is kept"
+
+[ore_m_optimal_density]
+value = 1350.0
+low = 1250.0
+high = 1400.0
+unit = "kg/m^3"
+status = "assumption"
+source = "No source for the size; only the ordering of the ore types is kept"
+
+[ore_q_grade_max]
+value = 68.5
+low = 67.5
+high = 69.5
+unit = "% Fe"
+status = "assumption"
+source = "No source for the size; only the ordering of the ore types is kept"
+
+[ore_q_grade_field_slope]
+value = 16.0
+low = 4.0
+high = 20.0
+unit = "1/T"
+status = "assumption"
+source = "No source for the size; only the ordering of the ore types is kept"
+
+[ore_q_grade_field_midpoint]
+value = 0.185
+low = 0.181
+high = 0.2
+unit = "T"
+status = "assumption"
+source = "No source for the size; only the ordering of the ore types is kept"
+
+[ore_q_optimal_density]
+value = 1450.0
+low = 1400.0
+high = 1500.0
+unit = "kg/m^3"
+status = "assumption"
+source = "No source for the size; only the ordering of the ore types is kept"
+
 # --- Disturbances
+
+[grade_drift]
+value = 4.0
+low = 3.0
+high = 5.0
+unit = "% Fe"
+status = "assumption"
+source = "No source found; size of a linear drift over a run, either sign"
+
+[recovery_drift]
+value = 6.5
+low = 5.0
+high = 8.0
+unit = "%"
+status = "assumption"
+source = "No source found; size of a linear drift over a run, either sign"
 
 [magnet_wear_per_1000_steps]
 value = 0.0
@@ -245,3 +327,11 @@ high = 16.0
 unit = "steps"
 status = "assumption"
 source = "No source found; a 12-stream analyser holds a value for 12-16 steps"
+
+[outlier_scale]
+value = 4.5
+low = 3.0
+high = 6.0
+unit = "1"
+status = "assumption"
+source = "No source found; standard deviation of an outlier in units of the noise sigma"

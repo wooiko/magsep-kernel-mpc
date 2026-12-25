@@ -6,7 +6,8 @@ Run ``python -m magsep.validation`` to print every calculated figure.
 
 import math
 
-from magsep.config import Config, load_config
+from magsep.config import load_config
+from magsep.statics import StaticMap
 
 WATER_DENSITY = 1000.0  # kg/m^3
 MAGNETITE_DENSITY = 5170.0  # kg/m^3, handbook value
@@ -86,29 +87,6 @@ def recovery_noise(
     return 100 * total, by_concentrate / total
 
 
-def static_grade(config: Config, field: float, density: float, flow: float) -> float:
-    """Concentrate % Fe of the nominal ore. Used to check the coefficients together."""
-    c = {name: parameter.value for name, parameter in config.items()}
-    span = c["grade_max"] - c["grade_min"]
-    return (
-        c["grade_min"]
-        + span / (1 + math.exp(c["grade_field_slope"] * (field - c["grade_field_midpoint"])))
-        - c["grade_density_curvature"] * (density - c["optimal_density"]) ** 2
-        - c["grade_flow_slope"] * (flow - c["feed_flow"])
-    )
-
-
-def static_recovery(config: Config, field: float, density: float, flow: float) -> float:
-    """Fe recovery, %, of the nominal ore. Used to check the coefficients together."""
-    c = {name: parameter.value for name, parameter in config.items()}
-    return (
-        c["recovery_max"]
-        * (1 + c["recovery_density_slope"] * (density - c["pulp_density"]))
-        * (1 - math.exp(-c["recovery_flow_scale"] / flow))
-        * (1 - math.exp(-c["recovery_field_rate"] * field))
-    )
-
-
 def report() -> str:
     """All calculated figures quoted in PARAMETERS.md."""
     config = load_config()
@@ -146,11 +124,12 @@ def report() -> str:
         f"{0.1 * per_year:.0f} and {0.3 * per_year:.0f} %/year"
     )
     lines.append(f"Fe in pure magnetite: {MAGNETITE_FE:.1f} %")
+    statics = StaticMap.from_config(config)
     for point in ((b, rho, q), (b, rho, q + 100), (b, 1240.0, q), (b, 1530.0, q), (b, rho, 200.0)):
         lines.append(
             f"B={point[0]} rho={point[1]:.0f} Q={point[2]:.0f}: "
-            f"grade {static_grade(config, *point):.1f} %, "
-            f"recovery {static_recovery(config, *point):.1f} %"
+            f"grade {statics.grade(*point):.1f} %, "
+            f"recovery {statics.recovery(*point):.1f} %"
         )
     return "\n".join(lines)
 
