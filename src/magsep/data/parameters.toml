@@ -1,9 +1,8 @@
 # Process parameters. Every entry needs: value, unit, status, source.
 # low/high: admissible or uncertainty range, mandatory for status "assumption".
-# Statuses are defined in magsep.config.Status.
-#
-# "unverified" entries are starting candidates. They must not support any
-# conclusion until their status changes.
+# Statuses are defined in magsep.config.Status. Reasons and references: PARAMETERS.md.
+
+# --- Equipment and operating point
 
 [sampling_time]
 value = 60.0
@@ -11,54 +10,238 @@ unit = "s"
 status = "design"
 source = "Control interval chosen for this study"
 
+[drums_in_parallel]
+value = 2.0
+unit = "1"
+status = "replaced"
+source = "One PBM 90/250 is overloaded at 400 m^3/h (magsep.validation); GOST 10512-93, 2.3 allows units of several drums"
+
+[drum_solids_capacity]
+value = 160.0
+low = 100.0
+high = 160.0
+unit = "t/h"
+status = "source"
+source = "GOST 10512-93, table 1, PBM 90/250, feed 0-6 mm; less for finer feed"
+
+[feed_grade]
+value = 57.0
+low = 56.0
+high = 58.0
+unit = "% Fe"
+status = "source"
+source = "Sinelnikova 2009: 56-58 % Fe entering the finishing separator"
+
 [magnetic_field]
-value = 0.13
+value = 0.154
 low = 0.08
 high = 0.18
 unit = "T"
-status = "unverified"
-source = "Initial candidate, validation pending"
+status = "replaced"
+source = "Rudgormash PBM-90/250: 0.148 and 0.160 T on the drum surface; range is the optional three-input domain"
 
 [pulp_density]
 value = 1400.0
-low = 1200.0
-high = 1600.0
+low = 1240.0
+high = 1530.0
 unit = "kg/m^3"
-status = "unverified"
-source = "Initial candidate, validation pending"
+status = "replaced"
+source = "Range from 25-45 % solids, Metso counter-current tank (magsep.validation); candidate range was 1200-1600"
 
 [feed_flow]
 value = 400.0
 low = 200.0
 high = 600.0
 unit = "m^3/h"
-status = "unverified"
-source = "Initial candidate, validation pending"
+status = "calculation"
+source = "Total for two drums; nominal load within GOST capacity, corners of the range are not"
+
+# --- Outputs
+
+[grade]
+value = 66.0
+low = 60.0
+high = 70.0
+unit = "% Fe"
+status = "replaced"
+source = "Sinelnikova 2009: 68.7 % Fe; Sizykh 2015: 69.5 % after flotation; candidate upper limit 72 is almost pure magnetite"
+
+[recovery]
+value = 80.0
+low = 55.0
+high = 96.0
+unit = "%"
+status = "assumption"
+source = "Sinelnikova 2009: 79.4 % for a whole circuit; Seyfi 2025: 92-96 % for one stage; low end has no source"
+
+# --- Dynamics and measurement
 
 [dead_time]
 value = 120.0
-low = 120.0
+low = 60.0
 high = 180.0
 unit = "s"
-status = "unverified"
-source = "Initial candidate, validation pending"
+status = "assumption"
+source = "Analyser serving one to three streams at about 60 s each (Metso Courier 5X/6X); a 12-stream analyser needs 720-960 s"
 
 [time_constant]
-value = 480.0
-low = 300.0
-high = 600.0
+value = 120.0
+low = 30.0
+high = 480.0
 unit = "s"
-status = "unverified"
-source = "Initial candidate, validation pending"
+status = "replaced"
+source = "Bath below 90 s (magsep.validation) plus sump 15-120 s (Metso slurry pump handbook); high end keeps the rejected candidate for sensitivity"
 
 [grade_noise_std]
 value = 1.5
+low = 0.7
+high = 2.6
 unit = "% Fe"
-status = "unverified"
-source = "Initial candidate, validation pending"
+status = "source"
+source = "Metso Courier 5X/6X: 1-4 % relative for major elements, 0.7-2.6 % Fe at 66 % Fe"
 
 [recovery_noise_std]
-value = 2.0
+value = 4.2
+low = 0.5
+high = 7.4
 unit = "%"
-status = "unverified"
-source = "Initial candidate, validation pending"
+status = "replaced"
+source = "Error propagation through the two-product balance (magsep.validation); candidate was 2.0"
+
+[noise_correlation]
+value = -0.55
+low = -0.6
+high = 0.0
+unit = "1"
+status = "replaced"
+source = "Recovery is calculated from the grade assay, so the noises are not independent (magsep.validation)"
+
+# --- Move limits per step
+
+[field_move_limit]
+value = 0.0
+unit = "T"
+status = "replaced"
+source = "Permanent magnets: induction is not adjustable in operation. Three-input option: 0.005"
+
+[density_move_limit]
+value = 20.0
+low = 10.0
+high = 40.0
+unit = "kg/m^3"
+status = "assumption"
+source = "No source found"
+
+[flow_move_limit]
+value = 50.0
+low = 25.0
+high = 100.0
+unit = "m^3/h"
+status = "assumption"
+source = "No source found"
+
+# --- Static characteristics, nominal ore (forms in PARAMETERS.md)
+
+[grade_min]
+value = 60.0
+low = 58.0
+high = 62.0
+unit = "% Fe"
+status = "assumption"
+source = "Above the 56-58 % Fe feed"
+
+[grade_max]
+value = 69.5
+low = 68.5
+high = 70.0
+unit = "% Fe"
+status = "assumption"
+source = "Between the best magnetic concentrate found and the flotation concentrate"
+
+[grade_field_slope]
+value = 20.0
+low = 4.0
+high = 40.0
+unit = "1/T"
+status = "assumption"
+source = "Grade falls with induction (Seyfi 2025, Jiang 2022); low end matches the slope of Seyfi 2025"
+
+[grade_field_midpoint]
+value = 0.181
+unit = "T"
+status = "calculation"
+source = "Solved for 66 % Fe at the operating point"
+
+[optimal_density]
+value = 1400.0
+low = 1250.0
+high = 1450.0
+unit = "kg/m^3"
+status = "assumption"
+source = "Candidate; Sinelnikova 2009 reports 1250-1300 for a different separator"
+
+[grade_density_curvature]
+value = 1.8e-4
+low = 0.5e-4
+high = 4.0e-4
+unit = "% Fe/(kg/m^3)^2"
+status = "assumption"
+source = "About 3 % Fe lost at the edge of the density range; no source for the size"
+
+[grade_flow_slope]
+value = -0.005
+low = -0.01
+high = 0.01
+unit = "% Fe/(m^3/h)"
+status = "assumption"
+source = "Grade rose with flow in Separations 2024, 11, 120; size and sign for this feed unconfirmed"
+
+[recovery_max]
+value = 96.0
+unit = "%"
+status = "source"
+source = "Seyfi 2025: highest Fe recovery 96.08 %"
+
+[recovery_field_rate]
+value = 31.0
+unit = "1/T"
+status = "calculation"
+source = "Seyfi 2025: 93.62 % at 0.12 T and 95.79 % at 0.34 T, 1.4 m/s"
+
+[recovery_flow_scale]
+value = 734.0
+unit = "m^3/h"
+status = "calculation"
+source = "First-order capture (Rayner and Napier-Munn 2003), solved for 80 % at the operating point"
+
+[recovery_density_slope]
+value = 2.0e-4
+low = -5.0e-4
+high = 5.0e-4
+unit = "1/(kg/m^3)"
+status = "assumption"
+source = "Sources disagree on the sign: Separations 2024, 11, 120 against Seyfi 2025"
+
+# --- Disturbances
+
+[magnet_wear_per_1000_steps]
+value = 0.0
+unit = "% Fe"
+status = "replaced"
+source = "Ferrite loses about 0.02 % of field per decade of time (Glass 1997); candidate 0.1-0.3 means 53-158 % a year"
+
+[outlier_fraction]
+value = 0.05
+low = 0.01
+high = 0.21
+unit = "1"
+status = "assumption"
+source = "No source found; high end is 50 outliers in 240 steps"
+
+[stuck_sensor_steps]
+value = 6.0
+low = 3.0
+high = 16.0
+unit = "steps"
+status = "assumption"
+source = "No source found; a 12-stream analyser holds a value for 12-16 steps"
