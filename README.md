@@ -18,8 +18,9 @@ described in [`MODEL.md`](MODEL.md). The kernel ridge regression that K-MPC will
 prediction is described in [`IDENTIFICATION.md`](IDENTIFICATION.md). K-MPC itself is
 described in [`CONTROL.md`](CONTROL.md) and its adaptation in
 [`ADAPTATION.md`](ADAPTATION.md). The baseline methods and the tuning, which gives
-every method the same budget, are described in [`BASELINES.md`](BASELINES.md). The comparison does
-not exist yet.
+every method the same budget, are described in [`BASELINES.md`](BASELINES.md).
+[`PROTOCOL.md`](PROTOCOL.md) fixes the scenarios, metrics, seeds, budgets and the decision
+rule. The comparison itself has not been run yet.
 
 ## Principles
 

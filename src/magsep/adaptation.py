@@ -350,7 +350,9 @@ def domain_grid(low: Array, high: Array, field: float, points: int = 15) -> Arra
     return np.column_stack([np.full(density.size, field), density.ravel(), flow.ravel()])
 
 
-def samples_inside(config: Config, seed: int, low: Array, high: Array, samples: int) -> Dataset:
+def samples_inside(
+    config: Config, seed: int | np.random.SeedSequence, low: Array, high: Array, samples: int
+) -> Dataset:
     """Steady-state samples whose density and flow are within the given limits."""
     data = steady_state_data(config, seed, samples=20 * samples)
     inside = np.all((data.inputs[:, 1:] >= low) & (data.inputs[:, 1:] <= high), axis=1)
