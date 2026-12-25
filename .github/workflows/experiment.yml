@@ -1,0 +1,38 @@
+# The whole comparison on 16 machines. Runs on demand, or when a pull request gets the label
+# "experiment". The parts are artifacts: put them into results/parts and run
+# `uv run python -m magsep.experiment`, which adds the step times and the report.
+name: Experiment
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'experiment'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    env:
+      UV_PYTHON: "3.13"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - run: uv run --no-sync python -m magsep.experiment --shard ${{ matrix.shard }}/16
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: parts-${{ matrix.shard }}
+          path: results/parts
+          if-no-files-found: error

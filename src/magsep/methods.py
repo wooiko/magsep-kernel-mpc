@@ -14,6 +14,7 @@ from magsep.adaptation import ADAPTATIONS, Parts, adaptive_kmpc
 from magsep.config import Config, load_config
 from magsep.identification import Dataset, identify
 from magsep.kmpc import VARIANTS, kmpc, make_predictor
+from magsep.krr import KernelRidge
 from magsep.models import Affine, GreyBox, identify_neural
 from magsep.mpc import Limits, PredictiveController, Settings, StaticModel
 from magsep.nmpc import NonlinearController
@@ -124,9 +125,15 @@ def _prepare_mpc(
     return prepare
 
 
-def _prepare_kmpc(dynamic: bool, parts: Parts | None) -> Callable[[Config, Dataset], Builder]:
+def _prepare_kmpc(
+    dynamic: bool, parts: Parts | None, bandwidth_factor: float = 1.0
+) -> Callable[[Config, Dataset], Builder]:
     def prepare(config: Config, data: Dataset) -> Builder:
-        model, _ = identify(data)
+        model, chosen = identify(data)
+        if bandwidth_factor != 1.0:
+            model = KernelRidge.fit(
+                data.inputs, data.measured, bandwidth_factor * chosen.bandwidth, chosen.ridge
+            )
 
         def build(values: Values) -> Controller:
             settings = mpc_settings(values)
@@ -158,3 +165,9 @@ KERNEL_METHODS = {
 }
 
 METHODS = BASELINES | KERNEL_METHODS
+
+
+def with_bandwidth(name: str, factor: float) -> Method:
+    """A dynamic K-MPC method whose bandwidth is changed after its choice; the ridge stays."""
+    parts = {"kmpc-dynamic": None, "kmpc-dynamic-full": ADAPTATIONS["full"]}[name]
+    return Method(_mpc_space(), _prepare_kmpc(True, parts, factor))
