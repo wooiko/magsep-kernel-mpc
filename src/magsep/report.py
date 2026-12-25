@@ -5,20 +5,24 @@ controller; the numbers quoted in RESULTS.md come from here.
 """
 
 import argparse
+import itertools
 import json
 import math
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import matplotlib
 import matplotlib.lines
+import matplotlib.patches
 import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.colors import ListedColormap
 from matplotlib.figure import Figure
+from scipy.stats import norm
 
-from magsep.config import load_config
+from magsep.config import Config, load_config
 from magsep.experiment import (
     BANDWIDTH_METHODS,
     BANDWIDTH_SCENARIOS,
@@ -47,7 +51,7 @@ from magsep.protocol import (
     unavoidable_share,
     verdict,
 )
-from magsep.statics import Array
+from magsep.statics import ORES, Array, StaticMap, recalibrate
 
 matplotlib.use("Agg")
 
@@ -62,6 +66,17 @@ VERDICT_LETTER = {
 # Drifts of opposite signs are compared with the nominal scenario of the same grade drift.
 NOMINAL_SCENARIO = {"S4-grade-down": "S4-down", "S4-grade-up": "S4-up"}
 FULL = {"static": "kmpc-static", "dynamic": "kmpc-dynamic"}
+# Assumed coefficients of the static curves with the ends drawn in the figure. The best density
+# has the ends of the protocol: at 1250 kg/m^3 the operating point cannot be kept.
+CURVE_ENDS: Mapping[str, tuple[float, float] | None] = {
+    "grade_min": None,
+    "grade_max": None,
+    "grade_field_slope": None,
+    "optimal_density": (1350.0, 1450.0),
+    "grade_density_curvature": None,
+    "grade_flow_slope": None,
+    "recovery_density_slope": None,
+}
 
 
 class Results:
@@ -144,6 +159,46 @@ def stability(verdicts: Mapping[str, Verdict]) -> str:
         return "robust"
     opposite = {Verdict.BETTER: Verdict.WORSE, Verdict.WORSE: Verdict.BETTER}.get(nominal)
     return "reversed" if opposite in others else "dependent"
+
+
+def decisive_variants(results: Results, baseline: str) -> list[tuple[str, int, int, int]]:
+    """Variant, its scenarios, those with another verdict than nominal, those reversed."""
+    total, changed, reversals = Counter[str](), Counter[str](), Counter[str]()
+    for (_, other), verdicts in sensitivity(results).items():
+        if other != baseline:
+            continue
+        for variant, found in verdicts.items():
+            if variant != NOMINAL:
+                pair = {NOMINAL: verdicts[NOMINAL], variant: found}
+                total[variant] += 1
+                changed[variant] += found is not verdicts[NOMINAL]
+                reversals[variant] += stability(pair) == "reversed"
+    rows = [(name, total[name], changed[name], reversals[name]) for name in VARIANTS]
+    return sorted(rows, key=lambda row: (-row[3], -row[2]))
+
+
+def readings_needed(shift: float, noise: float) -> int:
+    """Readings before and after a change that show the shift: 5 % two-sided, power 80 %."""
+    return math.ceil(2 * ((norm.ppf(0.975) + norm.ppf(0.8)) * noise / shift) ** 2)
+
+
+def plant_test_rows(config: Config) -> list[list[str]]:
+    """Expected shift of both outputs by a change of one input, and the readings it takes."""
+    static = StaticMap.from_config(config)
+    start = np.array([config[n].value for n in ("magnetic_field", "pulp_density", "feed_flow")])
+    noise = config["grade_noise_std"].value, config["recovery_noise_std"].value
+    rows = []
+    for name, change in (
+        ("Flow +100 m\u00b3/h", (0, 0, 100)),
+        ("Density -50 kg/m\u00b3", (0, -50, 0)),
+        ("Density -100 kg/m\u00b3", (0, -100, 0)),
+    ):
+        shifts = static(start + np.array(change)) - static(start)
+        cells = [name]
+        for shift, sigma in zip(shifts, noise, strict=True):
+            cells += [f"{shift:+.2f}", str(readings_needed(float(shift), sigma))]
+        rows.append(cells)
+    return rows
 
 
 def ablation_pairs() -> list[tuple[str, str, str]]:
@@ -338,6 +393,16 @@ def tables(results: Results) -> str:
         rows.append([baseline, *(str(counted.count(v)) for v in Verdict), str(len(counted))])
     lines += table(["Baseline", *(str(v) for v in Verdict), "All"], rows)
 
+    lines += ["## Sensitivity: which parameters change the verdicts against PID", ""]
+    lines += ["Reversed: better instead of worse, or the other way round.", ""]
+    decisive = decisive_variants(results, "pid")
+    lines += table(
+        ["Variant", "Scenarios", "Another verdict", "Of these reversed"],
+        ([name, *map(str, counts)] for name, *counts in decisive if counts[1]),
+    )
+    unchanged = [name for name, _, changed, _ in decisive if not changed]
+    lines += [f"No change: {'; '.join(unchanged) or '-'}.", ""]
+
     lines += ["## Sensitivity: median d and verdict", ""]
     rows = []
     for variant in (NOMINAL, *VARIANTS):
@@ -349,6 +414,15 @@ def tables(results: Results) -> str:
                 cells.append(f"{np.median(d):+.2f} {letter}")
             rows.append(cells)
     lines += table(["Variant", "Scenario", f"E({MAIN_METHOD})", *BASELINE_METHODS], rows)
+
+    lines += ["## Plant test: readings needed", ""]
+    lines += [
+        "Shift of the steady state in the model, and the number of independent readings before and "
+        "after the change that shows it (two-sided 5 %, power 80 %, nominal noise).",
+        "",
+    ]
+    header = ["Change", "Grade, % Fe", "Readings", "Recovery, %", "Readings"]
+    lines += table(header, plant_test_rows(config))
 
     lines += ["## Tuning at the nominal parameters", ""]
     counts = sorted({min(n, TUNING_BUDGET) for n in (1, 20, 40, 60)})
@@ -439,6 +513,269 @@ def _clean(axes: Axes, grid: str = "y") -> None:
     axes.tick_params(colors=MUTED, labelsize=8, length=0)
     axes.grid(axis=grid, color=GRID, linewidth=0.8)  # type: ignore[arg-type]
     axes.set_axisbelow(True)
+
+
+def _box(
+    axes: Axes, x: float, y: float, width: float, height: float, title: str, text: str, color: str
+) -> None:
+    """A titled box of the scheme; (x, y) is its lower left corner."""
+    axes.add_patch(
+        matplotlib.patches.FancyBboxPatch(
+            (x, y),
+            width,
+            height,
+            boxstyle="round,pad=0,rounding_size=1",
+            facecolor="white",
+            edgecolor=color,
+            linewidth=1.4,
+        )
+    )
+    middle = x + width / 2
+    axes.text(
+        middle,
+        y + height - 1.4,
+        title,
+        ha="center",
+        va="top",
+        fontsize=9.5,
+        color=INK,
+        weight="bold",
+    )
+    axes.text(
+        middle,
+        y + height - 4.6,
+        text,
+        ha="center",
+        va="top",
+        fontsize=8.5,
+        color=MUTED,
+        linespacing=1.3,
+    )
+
+
+def _arrow(axes: Axes, *points: tuple[float, float], color: str = INK) -> None:
+    """A line through the points with a head at the last one."""
+    for start, end in itertools.pairwise(points[:-1]):
+        axes.plot(*zip(start, end, strict=True), color=color, linewidth=1.4)
+    axes.annotate(
+        "",
+        points[-1],
+        points[-2],
+        arrowprops={
+            "arrowstyle": "-|>",
+            "color": color,
+            "linewidth": 1.4,
+            "shrinkA": 0,
+            "shrinkB": 0,
+        },
+    )
+
+
+def scheme_figure(config: Config) -> Figure:
+    """The separator and the loop of K-MPC; the numbers are the nominal parameters."""
+
+    def value(name: str) -> str:
+        return f"{config[name].value:g}"
+
+    figure = Figure(figsize=(9.6, 6.4), layout="constrained")
+    axes = figure.subplots()
+    axes.set(xlim=(0, 96), ylim=(0, 64), aspect="equal")
+    axes.axis("off")
+
+    # The drum in section: the pulp flows against the rotation, the concentrate goes with it.
+    axes.text(1, 62, "The separator (not to scale)", fontsize=11, color=INK, va="center")
+    x, y, radius = 21.0, 48.0, 8.0
+    axes.add_patch(
+        matplotlib.patches.Wedge((x, y), 11, 180, 360, facecolor="#dcd3c8", edgecolor="none")
+    )
+    axes.add_patch(
+        matplotlib.patches.Circle((x, y), radius, facecolor="white", edgecolor=INK, linewidth=1.6)
+    )
+    axes.add_patch(
+        matplotlib.patches.Wedge(
+            (x, y), radius - 0.8, 200, 355, width=2.2, facecolor="#8a8a8a", edgecolor="none"
+        )
+    )
+    angles = np.radians(np.linspace(215, 372, 26))
+    axes.plot(
+        x + (radius + 0.6) * np.cos(angles),
+        y + (radius + 0.6) * np.sin(angles),
+        "o",
+        color=INK,
+        markersize=3,
+    )
+    axes.text(x, y + 3.2, "drum", ha="center", va="center", fontsize=8.5, color=MUTED)
+    axes.text(x, y - 0.4, "fixed magnets", ha="center", va="center", fontsize=8.5, color=MUTED)
+    axes.annotate(
+        "",
+        (x - 4.2, y + 8.8),
+        (x + 4.2, y + 8.8),
+        arrowprops={
+            "arrowstyle": "-|>",
+            "color": MUTED,
+            "linewidth": 1.2,
+            "connectionstyle": "arc3,rad=0.25",
+        },
+    )
+    _arrow(axes, (41, 42), (32, 42))
+    axes.text(41.6, 42, "pulp: ore\nand water", va="center", fontsize=8.5, color=INK)
+    _arrow(axes, (30.5, 50), (38, 50))
+    axes.text(38.6, 50, "concentrate", va="center", fontsize=8.5, color=INK)
+    _arrow(axes, (10, 42), (4, 38.5))
+    axes.text(1, 36.3, "tailings: waste rock\nand lost iron", va="center", fontsize=8.5, color=INK)
+
+    # The loop.
+    axes.text(55, 62, "The control loop", fontsize=11, color=INK, va="center")
+    _box(
+        axes,
+        57,
+        43,
+        37,
+        15,
+        "Process",
+        f"{value('drums_in_parallel')} drums, field {value('magnetic_field')} T, not adjustable\n"
+        f"lag {value('time_constant')} s, dead time {value('dead_time')} s\n"
+        "unseen changes: flow, ore, drift",
+        INK,
+    )
+    _box(
+        axes,
+        68,
+        24,
+        26,
+        12.5,
+        "Analyser",
+        f"grade, noise \u03c3 {value('grade_noise_std')} % Fe\n"
+        f"recovery, noise \u03c3 {value('recovery_noise_std')} %\n"
+        "outliers, stuck readings",
+        INK,
+    )
+    _arrow(axes, (81, 43), (81, 36.5))
+    axes.add_patch(
+        matplotlib.patches.FancyBboxPatch(
+            (1, 1),
+            94,
+            19.5,
+            boxstyle="round,pad=0,rounding_size=1.5",
+            facecolor="#eef5fd",
+            edgecolor=BLUE,
+            linewidth=1,
+            linestyle="--",
+        )
+    )
+    axes.text(18, 18.2, "K-MPC, once every 60 s", fontsize=9.5, color=INK, va="center")
+    _box(
+        axes,
+        69,
+        3,
+        24,
+        12.5,
+        "1  Filter and adapt",
+        "rejects bad readings,\nrefits the model\non the good ones",
+        BLUE,
+    )
+    _box(
+        axes,
+        36,
+        3,
+        25,
+        12.5,
+        "2  Predict",
+        "kernel model, 10 steps ahead,\ncorrected by the\nlast reading",
+        BLUE,
+    )
+    _box(
+        axes,
+        3,
+        3,
+        25,
+        12.5,
+        "3  Optimize",
+        "moves that bring both\noutputs to the setpoint\nwithin the limits",
+        BLUE,
+    )
+    _arrow(axes, (81, 24), (81, 15.5))
+    _arrow(axes, (69, 9.2), (61, 9.2), color=BLUE)
+    _arrow(axes, (36, 9.2), (28, 9.2), color=BLUE)
+    _arrow(axes, (15.5, 15.5), (15.5, 28), (53, 28), (53, 50.5), (57, 50.5))
+    axes.text(17, 25.6, "density and flow of the pulp", fontsize=8.5, color=INK, va="center")
+    axes.text(
+        17, 30.4, "the other methods replace the blue part", fontsize=8.5, color=MUTED, va="center"
+    )
+    return figure
+
+
+def curves_figure(config: Config) -> Figure:
+    """Static curves through the operating point, by ore, with the range of the assumed shapes."""
+    names = ("magnetic_field", "pulp_density", "feed_flow")
+    titles = ("Field, T (fixed in the study)", "Pulp density, kg/m\u00b3", "Pulp flow, m\u00b3/h")
+    centre = np.array([config[name].value for name in names])
+    shapes = [config]
+    for name, ends in CURVE_ENDS.items():
+        parameter = config[name]
+        low, high = ends or (parameter.low, parameter.high)
+        shapes += [
+            recalibrate(config.with_values(**{name: v})) for v in (low, high) if v is not None
+        ]
+    maps = [StaticMap.from_config(shape) for shape in shapes]
+    noise = [config["grade_noise_std"].value, config["recovery_noise_std"].value]
+
+    figure = Figure(figsize=(9.6, 5.8), layout="constrained")
+    axes = figure.subplots(2, 3, sharex="col", sharey="row")
+    styles: dict[str, tuple[str, Any]] = {
+        "M": (ORANGE, "--"),
+        "MX": (BLUE, "-"),
+        "Q": ("#6d4bb8", ":"),
+    }
+    for column, name in enumerate(names):
+        low, high = config[name].low, config[name].high
+        assert low is not None and high is not None
+        inputs = np.tile(centre, (121, 1))
+        inputs[:, column] = np.linspace(low, high, 121)
+        x = inputs[:, column]
+        band = np.array([m(inputs) for m in maps])
+        for row in range(2):
+            panel = axes[row, column]
+            _clean(panel)
+            panel.fill_between(
+                x, band[..., row].min(0), band[..., row].max(0), color=BLUE, alpha=0.15, linewidth=0
+            )
+            for ore in ORES if row == 0 else ("MX",):
+                color, line = styles[ore]
+                output = StaticMap.from_config(config, ore)(inputs)[:, row]
+                panel.plot(x, output, line, color=color, linewidth=2)
+            point = StaticMap.from_config(config)(centre)[row]
+            panel.errorbar(
+                centre[column], point, noise[row], fmt="o", color=INK, markersize=5, linewidth=1.2
+            )
+        requirement = config["grade_requirement"].value
+        axes[0, column].axhline(requirement, color=MUTED, linewidth=1, linestyle=(0, (1, 1.5)))
+        axes[1, column].set_xlabel(titles[column], fontsize=9, color=MUTED)
+    axes[0, 0].set_ylabel("Grade, % Fe", fontsize=9, color=MUTED)
+    axes[1, 0].set_ylabel("Recovery, %", fontsize=9, color=MUTED)
+    handles: list[Any] = [
+        matplotlib.lines.Line2D(
+            [], [], color=styles[ore][0], linestyle=styles[ore][1], linewidth=2, label=label
+        )
+        for ore, label in (("M", "ore M"), ("MX", "ore MX, nominal"), ("Q", "ore Q"))
+    ]
+    handles += [
+        matplotlib.patches.Patch(color=BLUE, alpha=0.15, label="MX, range of the assumed shape"),
+        matplotlib.lines.Line2D(
+            [],
+            [],
+            color=INK,
+            marker="o",
+            linestyle="-",
+            linewidth=1.2,
+            label="operating point \u00b1 1\u03c3 of one reading",
+        ),
+        matplotlib.lines.Line2D(
+            [], [], color=MUTED, linewidth=1, linestyle=(0, (1, 1.5)), label="required grade"
+        ),
+    ]
+    figure.legend(handles=handles, loc="outside upper center", ncols=3, frameon=False, fontsize=9)
+    return figure
 
 
 def differences_figure(results: Results) -> Figure:
@@ -576,12 +913,15 @@ def write(parts: Path) -> None:
     if (root / "supplement").is_dir():
         text += "\n" + supplement_tables(results, root / "supplement")
     (root / "TABLES.md").write_text(text)
+    config = load_config()
     drawings = {
+        "scheme": scheme_figure(config),
+        "curves": curves_figure(config),
         "differences": differences_figure(results),
         "sensitivity": sensitivity_figure(results),
         "bandwidth": bandwidth_figure(results),
     }
-    for name in ("S2", "S3", "S4-down", "S6", "ORE"):
+    for name in SCENARIOS:
         drawings[f"trajectories-{name}"] = trajectories_figure(results, name)
     for name, figure in drawings.items():
         figure.savefig(figures / f"{name}.png", dpi=150, metadata={"Software": ""})

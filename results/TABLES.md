@@ -456,6 +456,29 @@ Over all variants and their scenarios, without the nominal runs.
 | nmpc | 49 | 23 | 17 | 40 | 129 |
 | neural-mpc | 14 | 32 | 15 | 68 | 129 |
 
+## Sensitivity: which parameters change the verdicts against PID
+
+Reversed: better instead of worse, or the other way round.
+
+| Variant | Scenarios | Another verdict | Of these reversed |
+| --- | --- | --- | --- |
+| optimal_density=1350, pulp_density=1400 | 4 | 2 | 1 |
+| recovery=92 | 4 | 1 | 1 |
+| grade_flow_slope=0.01 | 4 | 3 | 0 |
+| time_constant=480 | 4 | 2 | 0 |
+| grade_noise_std=0.7 | 4 | 2 | 0 |
+| outlier_scale=3 | 2 | 2 | 0 |
+| recovery_noise_std=0.5 | 4 | 1 | 0 |
+| noise_correlation=0 | 4 | 1 | 0 |
+| density_move_limit=10 | 4 | 1 | 0 |
+| flow_move_limit=25 | 4 | 1 | 0 |
+| grade_density_curvature=0.0004 | 4 | 1 | 0 |
+| grade_flow_slope=-0.01 | 4 | 1 | 0 |
+| optimal_density=1350, pulp_density=1350 | 4 | 1 | 0 |
+| time_constant=480, unknown | 4 | 1 | 0 |
+
+No change: dead_time=60; dead_time=180; time_constant=30; grade_noise_std=2.6; recovery_noise_std=7.4; density_move_limit=40; flow_move_limit=100; grade_density_curvature=5e-05; recovery_density_slope=-0.0005; recovery_density_slope=0.0005; recovery=74; optimal_density=1450, pulp_density=1400; optimal_density=1450, pulp_density=1450; dead_time=60, unknown; dead_time=180, unknown; time_constant=30, unknown; drift smallest; drift largest; drift opposite; outlier_scale=6; stuck_sensor_steps=3; stuck_sensor_steps=16; ore Q nearest; ore Q farthest.
+
 ## Sensitivity: median d and verdict
 
 | Variant | Scenario | E(kmpc-dynamic-full) | pid | adaptive-pid | lmpc | nmpc | neural-mpc |
@@ -599,6 +622,16 @@ Over all variants and their scenarios, without the nominal runs.
 | stuck_sensor_steps=16 | S5-stuck | 1.27 [1.15, 1.50] | +0.50 W | +0.51 W | +0.39 W | -0.38 B | -0.26 B |
 | ore Q nearest | ORE | 0.45 [0.41, 0.49] | -0.34 B | -0.34 B | -0.07 ? | -0.19 B | -0.14 ? |
 | ore Q farthest | ORE | 5.81 [5.47, 6.01] | -0.46 B | -1.44 B | -2.21 B | -0.54 B | -0.13 ? |
+
+## Plant test: readings needed
+
+Shift of the steady state in the model, and the number of independent readings before and after the change that shows it (two-sided 5 %, power 80 %, nominal noise).
+
+| Change | Grade, % Fe | Readings | Recovery, % | Readings |
+| --- | --- | --- | --- | --- |
+| Flow +100 m³/h | +0.50 | 142 | -6.74 | 7 |
+| Density -50 kg/m³ | -0.45 | 175 | -0.80 | 433 |
+| Density -100 kg/m³ | -1.80 | 11 | -1.60 | 109 |
 
 ## Tuning at the nominal parameters
 
