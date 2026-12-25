@@ -5,22 +5,37 @@
 How do different control systems behave on a wet magnetic separation process
 when the process parameters are checked first?
 
-The planned comparison covers PID, adaptive PID, linear MPC, nonlinear MPC,
+The comparison covers PID, adaptive PID, linear MPC, nonlinear MPC,
 neural MPC and kernel-based MPC (K-MPC), which predicts the process with kernel
 ridge regression. K-MPC is one of the compared methods. Its advantage is not
 assumed, and results are published as they come out.
 
-## Status
+## Results
 
-The process parameters are checked: [`PARAMETERS.md`](PARAMETERS.md) gives the
-value, range, source and status of each one. The process model is ready and
-described in [`MODEL.md`](MODEL.md). The kernel ridge regression that K-MPC will use for
-prediction is described in [`IDENTIFICATION.md`](IDENTIFICATION.md). K-MPC itself is
-described in [`CONTROL.md`](CONTROL.md) and its adaptation in
-[`ADAPTATION.md`](ADAPTATION.md). The baseline methods and the tuning, which gives
-every method the same budget, are described in [`BASELINES.md`](BASELINES.md).
-[`PROTOCOL.md`](PROTOCOL.md) fixes the scenarios, metrics, seeds, budgets and the decision
-rule. The comparison itself has not been run yet.
+**On this simulated process kernel-based MPC did not beat a well-tuned PID.** It was worse in 6 of 10
+scenarios and better in 1. Among the predictive methods it was competitive, and it handled false
+readings best of them. Noise that enters its predictions unfiltered is the main reason.
+
+![Paired differences between K-MPC and every baseline](results/figures/differences.png)
+
+[`RESULTS.md`](RESULTS.md) explains the idea, the results and their limits. The parameters of the
+process are partly assumptions, and the conclusions are tested over their ranges.
+
+```sh
+uv run python reproduce.py  # runs what is missing in results/ and writes tables and figures
+```
+
+## Documents
+
+| File | Content |
+|---|---|
+| [`RESULTS.md`](RESULTS.md) | Idea, results, explanation, limits |
+| [`PARAMETERS.md`](PARAMETERS.md) | Value, range, source and status of every process parameter |
+| [`MODEL.md`](MODEL.md) | Process model |
+| [`IDENTIFICATION.md`](IDENTIFICATION.md) | Kernel ridge regression |
+| [`CONTROL.md`](CONTROL.md), [`ADAPTATION.md`](ADAPTATION.md) | K-MPC and its adaptation |
+| [`BASELINES.md`](BASELINES.md) | The other methods and the tuning with one budget |
+| [`PROTOCOL.md`](PROTOCOL.md) | Scenarios, metrics, seeds and decision rule, fixed before the runs |
 
 ## Principles
 

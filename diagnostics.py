@@ -14,7 +14,14 @@ from threadpoolctl import threadpool_limits
 from magsep.config import load_config
 from magsep.experiment import COMPARED, NOMINAL, PARTS, Models, load_best
 from magsep.methods import METHODS
-from magsep.protocol import MAIN_METHOD, SCENARIOS, TUNING_RUNS, TUNING_SEEDS, tracking_error
+from magsep.protocol import (
+    MAIN_METHOD,
+    SCENARIOS,
+    TUNING_RUNS,
+    TUNING_SEEDS,
+    share_below,
+    tracking_error,
+)
 from magsep.simulation import simulate
 
 SEEDS = tuple(range(5000, 5010))
@@ -37,6 +44,24 @@ def noise(method: str) -> list[str]:
                 errors.append(tracking_error(run, scenario.first))
             medians.append(f"{np.median(errors):.2f}")
         cells.append(" / ".join(medians))
+    return cells
+
+
+def requirement(job: tuple[str, float]) -> list[str]:
+    """Median E, and the share of steps below 65 % Fe, if the method is told another limit."""
+    method, limit = job
+    nominal = load_config()
+    models = Models(METHODS[method], nominal.with_values(grade_requirement=limit))
+    values, cells = load_best(PARTS, NOMINAL, method), [method, f"{limit:g}"]
+    for name in NAMES:
+        scenario, errors, below = SCENARIOS[name], [], []
+        for seed in SEEDS:
+            setup = scenario.setup(name, nominal, seed)
+            controller = models.controller(scenario, seed, values)
+            run = simulate(setup.process(), controller, setup.reference)
+            errors.append(tracking_error(run, scenario.first))
+            below.append(share_below(run, nominal["grade_requirement"].value, scenario.first))
+        cells.append(f"{np.median(errors):.2f} ({100 * np.median(below):.0f} %)")
     return cells
 
 
@@ -64,6 +89,8 @@ def main() -> None:
     jobs = [(m, f) for m in predictive for f in FACTORS]
     with ProcessPoolExecutor(os.cpu_count(), initializer=threadpool_limits, initargs=(1,)) as pool:
         scores = dict(zip(jobs, pool.map(weight, jobs), strict=True))
+        limits = [(m, x) for m in predictive for x in (65.0, 60.0)]
+        limited = list(pool.map(requirement, limits))
         rows = list(pool.map(noise, COMPARED))
     lines = [
         "# Exploratory checks",
@@ -75,6 +102,13 @@ def main() -> None:
         f"Median E over {len(SEEDS)} seeds (5000-5009), % Fe: with noise / without.",
         "",
         *table(["Method", *NAMES], rows),
+        "## Lower soft limit of the grade",
+        "",
+        "Median E, % Fe, and median share of steps below 65 % Fe, over the same seeds. The "
+        "predictive methods know the limit of 65 % Fe; with 60 it hardly acts. Values of the "
+        "tuning are kept.",
+        "",
+        *table(["Method", "Limit, % Fe", *NAMES], limited),
         "## Recovery weight beyond the tuning range",
         "",
         "Mean E of the tuning runs, % Fe. The other tuned values are kept; the range of the "

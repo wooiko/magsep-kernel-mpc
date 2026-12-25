@@ -324,6 +324,20 @@ def tables(results: Results) -> str:
     header = ["Scenario", "Baseline", "Nominal verdict", "Stability", "Variants"]
     lines += table([*header, "Variants with another verdict"], rows)
 
+    lines += ["## Sensitivity: number of verdicts", ""]
+    lines += ["Over all variants and their scenarios, without the nominal runs.", ""]
+    rows = []
+    for baseline in BASELINE_METHODS:
+        counted = [
+            v
+            for (_, other), verdicts in found.items()
+            if other == baseline
+            for variant, v in verdicts.items()
+            if variant != NOMINAL
+        ]
+        rows.append([baseline, *(str(counted.count(v)) for v in Verdict), str(len(counted))])
+    lines += table(["Baseline", *(str(v) for v in Verdict), "All"], rows)
+
     lines += ["## Sensitivity: median d and verdict", ""]
     rows = []
     for variant in (NOMINAL, *VARIANTS):
